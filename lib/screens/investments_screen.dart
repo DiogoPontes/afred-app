@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'investments/investment_allocation.dart';
+import 'investments/investment_empty_state.dart';
+import 'investments/investment_list.dart';
+import 'investments/investment_summary.dart';
+
 class InvestmentsScreen extends StatefulWidget {
   const InvestmentsScreen({Key? key}) : super(key: key);
 
@@ -1181,33 +1186,6 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
         );
       }
     }
-  }
-
-  Widget _summaryCard({
-    required String label,
-    required String value,
-    Color? valueColor,
-  }) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: valueColor,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
