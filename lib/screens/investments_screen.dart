@@ -177,18 +177,6 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     return _totalCurrent(investments) - _totalInvested(investments);
   }
 
-  double _profitPercentage(
-    List<Map<String, dynamic>> investments,
-  ) {
-    final invested = _totalInvested(investments);
-
-    if (invested == 0) {
-      return 0;
-    }
-
-    return (_totalResult(investments) / invested) * 100;
-  }
-
   Future<String?> _showCategoryDialog({
     String? currentName,
   }) async {
