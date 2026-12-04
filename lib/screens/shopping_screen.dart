@@ -82,6 +82,11 @@ class ShoppingScreen extends StatefulWidget {
 class _ShoppingScreenState extends State<ShoppingScreen> {
   late Future<void> _boxesReady;
   final TextEditingController _searchCtrl = TextEditingController();
+  final TextEditingController _quickNameCtrl = TextEditingController();
+  final TextEditingController _quickPriceCtrl = TextEditingController();
+  final TextEditingController _quickQtyCtrl = TextEditingController(text: '1');
+  final FocusNode _quickNameFocus = FocusNode();
+  Map<String, dynamic>? _quickSelectedProduct;
   String _query = '';
 
   // Campo de quantidade embutido em cada linha da lista.
@@ -97,6 +102,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _quickNameCtrl.dispose();
+    _quickPriceCtrl.dispose();
+    _quickQtyCtrl.dispose();
+    _quickNameFocus.dispose();
     for (final c in _qtyCtrls.values) {
       c.dispose();
     }
@@ -348,7 +357,6 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         await _productsBox.delete(key);
         continue;
       }
-
       final id = key.toString();
       localIds.add(id);
 
@@ -697,8 +705,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     return null;
   }
 
-  String _dayKeyOf(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  String _dayKeyOf(DateTime d) =>      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   String _labelOfDayKey(String dayKey) {
     final parts = dayKey.split('-');
@@ -785,14 +792,19 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
 
   // ── Ações ──
 
-  Future<void> _addToList(Map<String, dynamic> product) async {
+  Future<void> _addToList(
+    Map<String, dynamic> product, {
+    double? price,
+    double quantity = 1.0,
+  }) async {
     final item = {
       'id': _newId(),
       'productId': product['id'].toString(),
       'name': product['name'].toString(),
       'unit': (product['unit'] ?? '').toString(),
-      'price': _asDouble(product['price']),
-      'quantity': 1.0,
+      // O preço da compra é independente do preço padrão do catálogo.
+      'price': price ?? _asDouble(product['price']),
+      'quantity': quantity,
       'isBought': false,
     };
     await _listBox.put(item['id'], item);
@@ -1047,8 +1059,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         content: Text(
             'Remover a lista do dia ${_labelOfDayKey(dayKey)}? O quadrado some da Home.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dCtx, false),
+          TextButton(            onPressed: () => Navigator.pop(dCtx, false),
             child: const Text('Cancelar'),
           ),
           ElevatedButton(
@@ -1172,6 +1183,55 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     );
   }
 
+  // ── Inclusão rápida durante a compra ──
+
+  List<Map<String, dynamic>> get _quickProductMatches {
+    final q = _norm(_quickNameCtrl.text.trim());
+    if (q.isEmpty || _quickSelectedProduct != null) return [];
+    return _products
+        .where((p) => _norm(_nameOf(p)).contains(q))
+        .take(5)
+        .toList();
+  }
+
+  void _selectQuickProduct(Map<String, dynamic> product) {
+    setState(() {
+      _quickSelectedProduct = product;
+      _quickNameCtrl.text = _nameOf(product);
+      _quickPriceCtrl.text = _asDouble(product['price'])
+          .toStringAsFixed(2)
+          .replaceAll('.', ',');
+    });
+  }
+
+  Future<void> _addQuickItem() async {
+    final product = _quickSelectedProduct;
+    if (product == null) {
+      _snack('Selecione um produto cadastrado');
+      _quickNameFocus.requestFocus();
+      return;
+    }
+
+    final quantity = _asDouble(_quickQtyCtrl.text);
+    if (quantity <= 0) {
+      _snack('Informe uma quantidade maior que zero');
+      return;
+    }
+
+    final price = _asDouble(_quickPriceCtrl.text);
+    await _addToList(product, price: price, quantity: quantity);
+    if (!mounted) return;
+
+    setState(() {
+      _quickSelectedProduct = null;
+      _quickNameCtrl.clear();
+      _quickPriceCtrl.clear();
+      _quickQtyCtrl.text = '1';
+    });
+    _quickNameFocus.requestFocus();
+    _snack('${_nameOf(product)} adicionado à compra');
+  }
+
   // ── UI ──
 
   @override
@@ -1201,7 +1261,9 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildSearchField(),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
+                      _buildQuickAdd(),
+                      const SizedBox(height: 12),
                       _buildCurrentList(),
                       const SizedBox(height: 12),
                       _buildSavedLists(),
@@ -1215,6 +1277,148 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildQuickAdd() {
+    final matches = _quickProductMatches;
+    final selected = _quickSelectedProduct;
+    final qty = _asDouble(_quickQtyCtrl.text);
+    final price = _asDouble(_quickPriceCtrl.text);
+
+    return Card(
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.add_shopping_cart, size: 20),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('Adicionar à compra',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                ),
+                if (selected != null)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _quickSelectedProduct = null;
+                      _quickNameCtrl.clear();
+                      _quickPriceCtrl.clear();
+                    }),
+                    child: const Text('Limpar'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _quickNameCtrl,
+              focusNode: _quickNameFocus,
+              textInputAction: TextInputAction.next,
+              onChanged: (value) {
+                if (_quickSelectedProduct != null &&
+                    value != _nameOf(_quickSelectedProduct!)) {
+                  setState(() => _quickSelectedProduct = null);
+                } else {
+                  setState(() {});
+                }
+              },
+              decoration: InputDecoration(
+                labelText: 'Produto',
+                hintText: 'Digite para localizar no catálogo',
+                prefixIcon: const Icon(Icons.search),
+                isDense: true,
+                border: const OutlineInputBorder(),
+                suffixIcon: selected == null
+                    ? null
+                    : const Icon(Icons.check_circle, color: Colors.green),
+              ),
+            ),
+            if (matches.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  children: matches.map((product) => ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.inventory_2_outlined, size: 19),
+                    title: Text(_nameOf(product)),
+                    subtitle: Text('${product['unit']} • ${_money(_asDouble(product['price']))}'),
+                    onTap: () => _selectQuickProduct(product),
+                  )).toList(),
+                ),
+              ),
+            ],
+            if (selected != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Preço padrão do catálogo: ${_money(_asDouble(selected['price']))}. O valor abaixo vale somente para esta compra.',
+                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _quickPriceCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(_qtyPriceChars)],
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        labelText: 'Preço unitário (R\$)',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _quickQtyCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(_qtyPriceChars)],
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Quantidade (${(selected['unit'] ?? '').toString().trim().isEmpty ? 'un.' : selected['unit']})',
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Subtotal: ${_money(price * qty)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: qty > 0 ? _addQuickItem : null,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Adicionar'),
+                  ),
+                ],
+              ),
+            ] else if (_quickNameCtrl.text.trim().isNotEmpty && matches.isEmpty) ...[
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Produto não encontrado. Cadastre-o no catálogo para adicioná-lo.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1292,7 +1496,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                             fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       Text(
-                        '${items.length} ${items.length == 1 ? 'item' : 'itens'} • ${_money(total)}',
+                        '${items.length} ${items.length == 1 ? 'item' : 'itens'} • ${items.where((it) => it['isBought'] == true).length} comprados • ${_money(total)}',
                         style: TextStyle(
                             fontSize: 12, color: Colors.grey[600]),
                       ),
@@ -1397,8 +1601,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                       '${_fmtQty(qty)} x ${_money(price)}',
                       style:
                           TextStyle(fontSize: 12, color: Colors.grey[600]),
-                    ),
-                    // Total do item
+                    ),                    // Total do item
                     Text(
                       _money(lineTotal),
                       style: const TextStyle(
