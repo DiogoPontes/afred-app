@@ -288,14 +288,6 @@ class _ReadingScreenState extends State<ReadingScreen> {
     return DateFormat('MMMM', 'pt_BR').format(DateTime(2020, m, 1));
   }
 
-  bool _isAudiobookBook(dynamic bookKey) {
-    final raw = booksBox.get(bookKey);
-    if (raw is Map) {
-      return (raw as Map).cast<String, dynamic>()['isAudiobook'] == true;
-    }
-    return false;
-  }
-
   int _listenedSecondsForBook(dynamic bookKey) {
     int total = 0;
     for (var a in activitiesBox.values) {
