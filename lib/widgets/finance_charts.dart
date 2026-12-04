@@ -21,7 +21,6 @@ class FinanceChartsScreen extends StatefulWidget {
 
 class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
   late List<Map<String, dynamic>> _items;
-  late double _total;
 
   LinkedHashMap<String, double> _byCategory = LinkedHashMap();
 
@@ -59,7 +58,6 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
 
     if (widget.items != null) {
       _items = widget.items!.map((e) => Map<String, dynamic>.from(e)).toList();
-      _total = _calculateTotalFromItems(_items);
     } else {
       _loadFromBox();
     }
@@ -119,17 +117,14 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
   // -----------------------
   void _loadFromBox() {
     _items = [];
-    _total = 0.0;
     try {
       final raw = widget.box.values.toList();
       for (final r in raw) {
         if (r is Map) _items.add(Map<String, dynamic>.from(r as Map));
         else if (r is Map<String, dynamic>) _items.add(Map<String, dynamic>.from(r));
       }
-      _total = _calculateTotalFromItems(_items);
     } catch (e) {
       _items = [];
-      _total = 0.0;
     }
   }
 
@@ -168,11 +163,6 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
     final list = map.entries.toList();
     list.sort((a, b) => b.value.compareTo(a.value));
     return list;
-  }
-
-  List<MapEntry<String, double>> _activeEntries(LinkedHashMap<String, double> map, Map<String, bool> activeMap) {
-    final entries = _sortedEntries(map);
-    return entries.where((e) => activeMap[e.key] ?? true).toList();
   }
 
   // -----------------------
