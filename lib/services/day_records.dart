@@ -13,6 +13,7 @@ const Map<String, Color> kModuleColors = {
   'Leitura': Colors.brown,
   'Compromissos': Colors.teal,
   'Compras': Colors.amber,
+  'Rotinas': Colors.purple,
 };
 
 const Map<String, IconData> kModuleIcons = {
@@ -24,6 +25,7 @@ const Map<String, IconData> kModuleIcons = {
   'Leitura': Icons.menu_book_outlined,
   'Compromissos': Icons.calendar_today_outlined,
   'Compras': Icons.shopping_cart_outlined,
+  'Rotinas': Icons.event_repeat,
 };
 
 Color moduleColorOf(String module) => kModuleColors[module] ?? Colors.cyan;

@@ -48,6 +48,8 @@ Future<void> main() async {
   await Hive.openBox('alfred_shopping_list');
   await Hive.openBox('alfred_shopping_saved');
   await Hive.openBox('finance_events');
+  await Hive.openBox('alfred_routine_actions');
+  await Hive.openBox('alfred_routine_items');
   
   await initializeDateFormatting('pt_BR');
 

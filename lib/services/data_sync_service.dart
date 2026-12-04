@@ -27,6 +27,8 @@ class DataSyncService {
     'investments',
     'investment_categories',
     'finance_events',
+    'alfred_routine_actions',
+    'alfred_routine_items',
   ];
 
   final List<StreamSubscription<BoxEvent>> _subscriptions = [];

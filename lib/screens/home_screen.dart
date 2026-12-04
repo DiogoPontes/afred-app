@@ -16,6 +16,7 @@ import '../widgets/finance_record_form.dart';
 import '../widgets/activity_record_form.dart';
 import 'shopping_screen.dart';
 import 'notes_screen.dart';
+import 'routine_screen.dart';
 
 
 class HomeScreen extends StatefulWidget {
@@ -53,7 +54,88 @@ class _HomeScreenState extends State<HomeScreen> {
         '${date.day.toString().padLeft(2, '0')}';
   }
 
-  
+  Future<void> _openRoutines() async {
+    await RoutineStore.open();
+    if (!mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const RoutineScreen()),
+    );
+
+    if (mounted) setState(() {});
+  }
+
+  Widget _routinesSquare() {
+    final color = moduleColorOf('Rotinas');
+    final s = RoutineStore.summaryForDate(_selectedDate);
+
+    return Material(
+      color: color.withOpacity(0.08),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: _openRoutines,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withOpacity(0.25)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration:
+                        BoxDecoration(color: color, shape: BoxShape.circle),
+                    child: Center(
+                      child: Icon(moduleIconOf('Rotinas'),
+                          color: Colors.white, size: 18),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: color, size: 20),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.total == 0
+                        ? 'Nenhum horário'
+                        : '${s.total} ${s.total == 1 ? 'horário' : 'horários'}',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                  ),
+                  const Text(
+                    'Rotinas',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    s.total == 0 ? 'Toque para montar' : '${s.done}/${s.total} feitos',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _notesSquare() {
     final notesBox =
@@ -194,6 +276,9 @@ class _HomeScreenState extends State<HomeScreen> {
     box = Hive.box('alfred_box');
     _openShoppingBoxes();
     _openNotesBox();
+    RoutineStore.open().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _openNotesBox() async {
@@ -714,21 +799,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
                         ),
-                        itemCount: modules.length + 1 + (modules.isEmpty ? 1 : 0),
+                        itemCount: modules.length + 2,
                         itemBuilder: (ctx, index) {
                           if (index == 0) return _notesSquare();
+                          if (index == 1) return _routinesSquare();
 
-                          if (modules.isEmpty) {
-                            return Center(
-                              child: Text(
-                                'Nenhum registro neste dia.\nToque em + para adicionar.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.grey[600]),
-                              ),
-                            );
-                          }
-
-                          final moduleIndex = index - 1;
+                          final moduleIndex = index - 2;
                           return _moduleSquare(
                             modules[moduleIndex],
                             byModule[modules[moduleIndex]]!,
