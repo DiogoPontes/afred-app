@@ -49,7 +49,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
   int? _advSemester;
 
   String _dropdownValue = 'Hoje';
-  String _selectedPeriodOption = 'Hoje';
 
   final List<String> paymentMethods = ['Dinheiro/Pix', 'Débito', 'Crédito'];
   final List<String> incomeMethods = ['Transferência', 'PIX', 'Dinheiro'];
@@ -89,10 +88,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
       _customRange = _rangeForAdvanced();
 
       _dropdownValue = 'Ano';
-      _selectedPeriodOption = _labelForPeriod();
     } else {
       // A tela geral de Finanças continua iniciando em Hoje.
-      _selectedPeriodOption = _labelForPeriod();
       _dropdownValue = 'Hoje';
     }
 
@@ -206,7 +203,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
         final end = DateTime(_advYear! + 1, 1, 1).subtract(const Duration(milliseconds: 1));
         return DateTimeRange(start: start, end: end);
       case AdvancedPeriod.none:
-      default:
         return null;
     }
   }
@@ -291,7 +287,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final Map<String, Map<String, dynamic>> groupedCredit = {};
 
     double runningTotal = 0.0;
-    final Set<String> addedInstallmentGroups = {};
     for (var k in box.keys) {
       try {
         final raw = box.get(k);
@@ -338,36 +333,34 @@ class _FinanceScreenState extends State<FinanceScreen> {
           cardData is Map &&
           cardData['closingDay'] != null) {
 
-          if (isCreditCard && cardData is Map && cardData['closingDay'] != null) {
-            final closingDay = (cardData['closingDay'] is int)
-                ? (cardData['closingDay'] as int)
-                : int.tryParse(cardData['closingDay']?.toString() ?? '') ?? 1;
+          final closingDay = (cardData['closingDay'] is int)
+              ? (cardData['closingDay'] as int)
+              : int.tryParse(cardData['closingDay']?.toString() ?? '') ?? 1;
 
-            if (purchaseTs.day >= closingDay) {
-              isDeferred = true;
+          if (purchaseTs.day >= closingDay) {
+            isDeferred = true;
 
-              final paymentDate = _calculatePaymentDate(purchaseTs, cardData['closingDay'], cardData['dueDay']);
+            final paymentDate = _calculatePaymentDate(purchaseTs, cardData['closingDay'], cardData['dueDay']);
 
-              if (!(paymentDate.isBefore(range.start) || paymentDate.isAfter(range.end))) {
-                final cardName = (item['cardName'] as String?) ?? (cardData['name'] as String? ?? 'Cartão');
-                final groupKey = '${cardName}_${paymentDate.year}_${paymentDate.month}_${paymentDate.day}';
-                final amount = (item['amount'] is num) ? (item['amount'] as num).toDouble() : _extractAmount(item['title'] as String? ?? '');
+            if (!(paymentDate.isBefore(range.start) || paymentDate.isAfter(range.end))) {
+              final cardName = (item['cardName'] as String?) ?? (cardData['name'] as String? ?? 'Cartão');
+              final groupKey = '${cardName}_${paymentDate.year}_${paymentDate.month}_${paymentDate.day}';
+              final amount = (item['amount'] is num) ? (item['amount'] as num).toDouble() : _extractAmount(item['title'] as String? ?? '');
 
-                if (!groupedCredit.containsKey(groupKey)) {
-                  groupedCredit[groupKey] = {
-                    'title': 'Vencimento do cartão $cardName',
-                    'amount': 0.0,
-                    'category': 'Fatura',
-                    'paymentMethod': 'Crédito',
-                    'timestamp': paymentDate.toIso8601String(),
-                    '_ts': paymentDate,
-                    'isIncome': false,
-                    'isGroup': true,
-                    'cardName': cardName,
-                  };
-                }
-                groupedCredit[groupKey]!['amount'] = (groupedCredit[groupKey]!['amount'] as double) + amount;
+              if (!groupedCredit.containsKey(groupKey)) {
+                groupedCredit[groupKey] = {
+                  'title': 'Vencimento do cartão $cardName',
+                  'amount': 0.0,
+                  'category': 'Fatura',
+                  'paymentMethod': 'Crédito',
+                  'timestamp': paymentDate.toIso8601String(),
+                  '_ts': paymentDate,
+                  'isIncome': false,
+                  'isGroup': true,
+                  'cardName': cardName,
+                };
               }
+              groupedCredit[groupKey]!['amount'] = (groupedCredit[groupKey]!['amount'] as double) + amount;
             }
           }
         }
@@ -529,8 +522,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         _customRange = DateTimeRange(start: _startOfDay(picked.start), end: _endOfDay(picked.end));
         _period = PeriodPreset.custom;
         _advanced = AdvancedPeriod.none;
-        _selectedPeriodOption = _labelForPeriod();
-      });
+        });
     }
   }
 
@@ -638,8 +630,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         _customRange = _rangeForAdvanced();
         _period = PeriodPreset.custom;
         _advanced = AdvancedPeriod.monthNamed;
-        _selectedPeriodOption = _labelForPeriod();
-      });
+        });
     }
   }
 
@@ -690,8 +681,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         _customRange = _rangeForAdvanced();
         _period = PeriodPreset.custom;
         _advanced = AdvancedPeriod.bimestre;
-        _selectedPeriodOption = _labelForPeriod();
-      });
+        });
     }
   }
 
@@ -735,8 +725,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         _customRange = _rangeForAdvanced();
         _period = PeriodPreset.custom;
         _advanced = AdvancedPeriod.trimestre;
-        _selectedPeriodOption = _labelForPeriod();
-      });
+        });
     }
   }
 
@@ -780,8 +769,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         _customRange = _rangeForAdvanced();
         _period = PeriodPreset.custom;
         _advanced = AdvancedPeriod.semestre;
-        _selectedPeriodOption = _labelForPeriod();
-      });
+        });
     }
   }
 
@@ -815,8 +803,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         _customRange = _rangeForAdvanced();
         _period = PeriodPreset.custom;
         _advanced = AdvancedPeriod.year;
-        _selectedPeriodOption = _labelForPeriod();
-      });
+        });
     }
   }
 
@@ -831,7 +818,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   List<Map<String, dynamic>> _getGroupItems(String groupId) {
     final List<Map<String, dynamic>> items = [];
-    final Set<String> addedInstallmentGroups = {};
     for (var k in box.keys) {
       try {
         final raw = box.get(k);
@@ -1849,15 +1835,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                   _period = PeriodPreset.today;
                                   _advanced = AdvancedPeriod.none;
                                   _customRange = null;
-                                  _selectedPeriodOption = _labelForPeriod();
-                                });
+                                                            });
                               } else if (v == 'Semana') {
                                 setState(() {
                                   _period = PeriodPreset.week;
                                   _advanced = AdvancedPeriod.none;
                                   _customRange = null;
-                                  _selectedPeriodOption = _labelForPeriod();
-                                });
+                                                            });
                               } else if (v == 'Mês (escolher)') {
                                 await _pickMonthNamed();
                               } else if (v == 'Trimestre') {
