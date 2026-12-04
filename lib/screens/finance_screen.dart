@@ -323,7 +323,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
          final today = _startOfDay(DateTime.now());
 
         // Na tela de evento, não incluir compras futuras nem gerar faturas.
-        if (purchaseTs != null && _startOfDay(purchaseTs).isAfter(today)) {
+        if (_startOfDay(purchaseTs).isAfter(today)) {
           continue;
         }
 
@@ -1299,9 +1299,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
                             'originalAmount': totalAmount,
                             'paymentMethod': selectedPaymentMethod,
                             'isIncome': isIncome,
-                            'cardId': first['cardId'] ?? null,
-                            'cardName': first['cardName'] ?? null,
-                            'cardType': first['cardType'] ?? null,
+                            'cardId': first['cardId'],
+                            'cardName': first['cardName'],
+                            'cardType': first['cardType'],
                           };
                           final newKey = '$groupId-${i + 1}-${dueDate.year}${dueDate.month}${dueDate.day}';
                           box.put(newKey, item);
@@ -1329,7 +1329,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
     dynamic key,
     Map<String, dynamic>? existing,
     String? initialDescription,
-    List<String>? initialEventIds,
   }) {
     showFinanceRecordForm(
       context,
