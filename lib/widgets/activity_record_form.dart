@@ -1231,8 +1231,7 @@ class _ActivityRecordFormState extends State<ActivityRecordForm> {
 
                       String? planName;
 
-                      if (plan is Map &&
-                          plan['name'] is String) {
+                      if (plan['name'] is String) {
                         planName =
                             plan['name'] as String;
                       }
@@ -1240,8 +1239,7 @@ class _ActivityRecordFormState extends State<ActivityRecordForm> {
                       String groupsSuffix = '';
 
                       try {
-                        if (plan is Map &&
-                            plan['muscleGroups'] != null) {
+                        if (plan['muscleGroups'] != null) {
                           final mg =
                               plan['muscleGroups'];
 
