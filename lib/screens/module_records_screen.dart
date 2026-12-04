@@ -665,7 +665,6 @@ class _ModuleRecordsScreenState extends State<ModuleRecordsScreen> {
 
   Widget _recordCard(Map<String, dynamic> item) {
     final module = widget.module;
-    final color = moduleColorOf(module);
     final isActivity = module == 'Atividade Física';
     final isDone = item['isDone'] as bool? ?? false;
     final ts = item['_ts'] as DateTime;
