@@ -1066,12 +1066,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final amountCtrl = TextEditingController(text: currentTotal.toStringAsFixed(2));
     final installmentCtrl = TextEditingController(text: currentInstallments.toString());
     DateTime selectedDate = firstTs;
-    TimeOfDay selectedTime = TimeOfDay(hour: firstTs.hour, minute: firstTs.minute);
     String selectedCategory = currentCategory == '(Sem categoria)' ? '(Sem categoria)' : currentCategory;
     String selectedPaymentMethod = currentPaymentMethod;
 
     String? selectedCardKey = first['cardId'] as String?;
-    String? selectedCardName = first['cardName'] as String?;
     String? selectedCardType = first['cardType'] as String?;
 
     final LinkedHashSet<String> catSet = LinkedHashSet<String>();
@@ -1095,13 +1093,11 @@ class _FinanceScreenState extends State<FinanceScreen> {
         filteredCards = cards.where((c) => (c['type'] as String?) == selectedPaymentMethod).toList();
         if (selectedCardKey != null && !filteredCards.any((c) => c['_key'] == selectedCardKey)) {
           selectedCardKey = null;
-          selectedCardName = null;
           selectedCardType = null;
         }
       } else {
         filteredCards = [];
         selectedCardKey = null;
-        selectedCardName = null;
         selectedCardType = null;
       }
       setModal(() {});
@@ -1203,7 +1199,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
                           final c = _cardsBox.get(newId) as Map?;
                           setModal(() {
                             selectedCardKey = newId;
-                            selectedCardName = c != null ? (c['name'] as String?) : null;
                             selectedCardType = c != null ? (c['type'] as String?) : null;
                           });
                         } else {
@@ -1214,13 +1209,11 @@ class _FinanceScreenState extends State<FinanceScreen> {
                           selectedCardKey = v;
                           if (v != null) {
                             final c = _cardsBox.get(v) as Map;
-                            selectedCardName = c['name'] as String?;
                             selectedCardType = c['type'] as String?;
                             if (selectedCardType != selectedPaymentMethod && (selectedPaymentMethod == 'Crédito' || selectedPaymentMethod == 'Débito')) {
                               selectedPaymentMethod = selectedCardType ?? selectedPaymentMethod;
                             }
                           } else {
-                            selectedCardName = null;
                             selectedCardType = null;
                           }
                         });
