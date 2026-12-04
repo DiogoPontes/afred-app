@@ -287,6 +287,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final Map<String, Map<String, dynamic>> groupedCredit = {};
 
     double runningTotal = 0.0;
+    final Set<String> addedInstallmentGroups = {};
     for (var k in box.keys) {
       try {
         final raw = box.get(k);
