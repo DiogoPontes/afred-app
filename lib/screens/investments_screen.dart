@@ -15,6 +15,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
 
   String _search = '';
   String? _selectedCategory;
+  bool _hideValues = false;
 
   final List<String> _defaultCategories = [
     'Renda fixa',
@@ -1213,128 +1214,127 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Investimentos'),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Investimentos'),
+            Text(
+              'Visão geral da sua carteira',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
+            ),
+          ],
+        ),
         actions: [
+          IconButton(
+            tooltip: _hideValues ? 'Mostrar valores' : 'Ocultar valores',
+            icon: Icon(_hideValues ? Icons.visibility_off : Icons.visibility),
+            onPressed: () => setState(() => _hideValues = !_hideValues),
+          ),
           IconButton(
             tooltip: 'Categorias',
             icon: const Icon(Icons.category_outlined),
             onPressed: _showManageInvestmentCategories,
           ),
-          IconButton(
-            tooltip: 'Adicionar investimento',
-            icon: const Icon(Icons.add),
-            onPressed: () => _showInvestmentForm(),
-          ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showInvestmentForm(),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('Investimento'),
       ),
       body: ValueListenableBuilder(
         valueListenable: _investmentsBox.listenable(),
         builder: (context, Box box, _) {
+          final allInvestments = _allInvestments();
           final investments = _filteredInvestments();
-
-          final invested = _totalInvested(investments);
-          final current = _totalCurrent(investments);
-          final result = _totalResult(investments);
-          final percentage = _profitPercentage(investments);
-
-          final categories = [
-            'Todos',
-            ..._investmentCategories(),
-          ];
+          final invested = _totalInvested(allInvestments);
+          final current = _totalCurrent(allInvestments);
+          final result = current - invested;
+          final percentage = invested == 0 ? 0.0 : result / invested * 100;
+          final categories = ['Todos', ..._investmentCategories()];
+          final latestUpdate = allInvestments
+              .map((item) => _parseDate(item['updatedAt']))
+              .whereType<DateTime>()
+              .fold<DateTime?>(null, (latest, date) =>
+                  latest == null || date.isAfter(latest) ? date : latest);
 
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  _summaryCard(
-                                    label: 'Aplicado',
-                                    value: _money(invested),
-                                  ),
-                                  _summaryCard(
-                                    label: 'Atual',
-                                    value: _money(current),
-                                  ),
-                                ],
-                              ),
-                              const Divider(height: 24),
-                              Row(
-                                children: [
-                                  _summaryCard(
-                                    label: 'Resultado',
-                                    value: _money(result),
-                                    valueColor: result >= 0
-                                        ? Colors.green[700]
-                                        : Colors.red[700],
-                                  ),
-                                  _summaryCard(
-                                    label: 'Rentabilidade',
-                                    value:
-                                        '${percentage.toStringAsFixed(2)}%',
-                                    valueColor: percentage >= 0
-                                        ? Colors.green[700]
-                                        : Colors.red[700],
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
+                      InvestmentSummary(
+                        invested: invested,
+                        current: current,
+                        result: result,
+                        percentage: percentage,
+                        hideValues: _hideValues,
                       ),
+                      const SizedBox(height: 16),
+                      InvestmentAllocation(
+                        investments: allInvestments,
+                        hideValues: _hideValues,
+                        moneyFormatter: _money,
+                      ),
+                      const SizedBox(height: 22),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Meus investimentos',
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            '${investments.length} ${investments.length == 1 ? 'ativo' : 'ativos'}',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.secondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (latestUpdate != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Última atualização: ${_formatDate(latestUpdate)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       TextField(
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
-                          hintText: 'Buscar investimento...',
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: 'Buscar por nome, ticker ou instituição',
+                          suffixIcon: _search.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Limpar busca',
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () => setState(() => _search = ''),
+                                ),
                         ),
-                        onChanged: (value) {
-                          setState(() {
-                            _search = value;
-                          });
-                        },
+                        onChanged: (value) => setState(() => _search = value),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       SizedBox(
-                        height: 42,
+                        height: 40,
                         child: ListView(
                           scrollDirection: Axis.horizontal,
                           children: categories.map((category) {
                             final selected =
-                                (_selectedCategory ?? 'Todos') ==
-                                    category;
-
+                                (_selectedCategory ?? 'Todos') == category;
                             return Padding(
                               padding: const EdgeInsets.only(right: 8),
                               child: ChoiceChip(
                                 label: Text(category),
                                 selected: selected,
-                                selectedColor: Theme.of(context)
-                                    .colorScheme
-                                    .primary,
-                                labelStyle: TextStyle(
-                                  color: selected ? Colors.white : null,
-                                ),
-                                onSelected: (_) {
-                                  setState(() {
-                                    _selectedCategory =
-                                        category == 'Todos'
-                                            ? null
-                                            : category;
-                                  });
-                                },
+                                onSelected: (_) => setState(() {
+                                  _selectedCategory =
+                                      category == 'Todos' ? null : category;
+                                }),
                               ),
                             );
                           }).toList(),
@@ -1346,129 +1346,35 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                 ),
               ),
               if (investments.isEmpty)
-                const SliverFillRemaining(
+                SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
-                    child: Text(
-                      'Nenhum investimento encontrado.',
-                    ),
+                  child: InvestmentEmptyState(
+                    hasFilters: _search.isNotEmpty || _selectedCategory != null,
+                    onAdd: () => _showInvestmentForm(),
+                    onClearFilters: () => setState(() {
+                      _search = '';
+                      _selectedCategory = null;
+                    }),
                   ),
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
                         final investment = investments[index];
-
-                        final investedValue =
-                            _number(investment['investedValue']);
-                        final currentValue =
-                            _number(investment['currentValue']);
-                        final result = currentValue - investedValue;
-                        final percentage = investedValue == 0
-                            ? 0.0
-                            : result / investedValue * 100;
-
-                        final ticker =
-                            investment['ticker'] as String? ?? '';
-                        final institution =
-                            investment['institution'] as String? ?? '';
-
-                        return Dismissible(
-                          key: Key(
-                            'investment_${investment['_key']}',
+                        return InvestmentListItem(
+                          investment: investment,
+                          hideValues: _hideValues,
+                          moneyFormatter: _money,
+                          numberParser: _number,
+                          onTap: () => _showInvestmentDetails(investment),
+                          onEdit: () => _showInvestmentForm(
+                            existing: investment,
+                            hiveKey: investment['_key'],
                           ),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 20),
-                            color: Colors.redAccent,
-                            child: const Icon(
-                              Icons.delete,
-                              color: Colors.white,
-                            ),
-                          ),
-                          confirmDismiss: (_) async {
-                            await _confirmDelete(investment);
-                            return false;
-                          },
-                          child: Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                child: Icon(
-                                  investment['category'] == 'Ações'
-                                      ? Icons.show_chart
-                                      : Icons.account_balance,
-                                ),
-                              ),
-                              title: Text(
-                                investment['name'] as String? ?? '',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '${investment['category'] ?? 'Outros'}'
-                                    '${ticker.isNotEmpty ? ' • $ticker' : ''}',
-                                  ),
-                                  if (institution.isNotEmpty)
-                                    Text(
-                                      institution,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Aplicado: ${_money(investedValue)}',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                              trailing: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.center,
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    _money(currentValue),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${percentage >= 0 ? '+' : ''}'
-                                    '${percentage.toStringAsFixed(2)}%',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: percentage >= 0
-                                          ? Colors.green[700]
-                                          : Colors.red[700],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              onTap: () {
-                                _showInvestmentDetails(investment);
-                              },
-                              onLongPress: () {
-                                _showInvestmentForm(
-                                  existing: investment,
-                                  hiveKey: investment['_key'],
-                                );
-                              },
-                            ),
-                          ),
+                          onDelete: () => _confirmDelete(investment),
                         );
                       },
                       childCount: investments.length,
