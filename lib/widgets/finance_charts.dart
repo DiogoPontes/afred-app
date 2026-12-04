@@ -120,8 +120,7 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
     try {
       final raw = widget.box.values.toList();
       for (final r in raw) {
-        if (r is Map) _items.add(Map<String, dynamic>.from(r as Map));
-        else if (r is Map<String, dynamic>) _items.add(Map<String, dynamic>.from(r));
+        if (r is Map) _items.add(Map<String, dynamic>.from(r));
       }
     } catch (e) {
       _items = [];
