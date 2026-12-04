@@ -171,12 +171,6 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     );
   }
 
-  double _totalResult(
-    List<Map<String, dynamic>> investments,
-  ) {
-    return _totalCurrent(investments) - _totalInvested(investments);
-  }
-
   Future<String?> _showCategoryDialog({
     String? currentName,
   }) async {
