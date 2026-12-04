@@ -30,8 +30,6 @@ class _HomeScreenState extends State<HomeScreen> {
   late Box box;
   DateTime _selectedDate = DateTime.now();
 
-  Box? _shoppingProductsBox;
-  Box? _shoppingListBox;
   Box? _shoppingSavedBox;
   Box? _notesBox;
 
@@ -46,12 +44,6 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _selectedDate = _selectedDate.add(Duration(days: delta));
     });
-  }
-
-  String _noteKeyForDate(DateTime date) {
-    return '${date.year.toString().padLeft(4, '0')}-'
-        '${date.month.toString().padLeft(2, '0')}-'
-        '${date.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openRoutines() async {
@@ -138,10 +130,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _notesSquare() {
-    final notesBox =
-        Hive.isBoxOpen('alfred_daily_notes')
-            ? Hive.box('alfred_daily_notes')
-            : null;
     final note = _notesBox?.get('anotacoes_gerais')?.toString();
     final color = Colors.blueGrey;
 
@@ -325,8 +313,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       setState(() {
-        _shoppingProductsBox = Hive.box('alfred_shopping_products');
-        _shoppingListBox = Hive.box('alfred_shopping_list');
         _shoppingSavedBox = Hive.box('alfred_shopping_saved');
       });
     } catch (e) {
