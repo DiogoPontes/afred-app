@@ -765,6 +765,7 @@ class _StudyScreenState extends State<StudyScreen>
     }
 
     await _typesBox.delete(type.key);
+    await NotificationService.rescheduleStudyNotifications();
 
     if (!mounted) return;
     setState(() {});
