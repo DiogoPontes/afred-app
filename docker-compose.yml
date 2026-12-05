@@ -1,0 +1,11 @@
+name: alfred
+
+services:
+  web:
+    container_name: alfred-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
