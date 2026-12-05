@@ -1,0 +1,30 @@
+# Controle de versão
+.git
+.github
+
+# Flutter/Dart gerados localmente
+.dart_tool
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache
+.pub
+build
+coverage
+
+# IDE e sistema operacional
+.idea
+.vscode
+.DS_Store
+*.iml
+
+# Plataformas móveis/desktop não usadas na imagem Web
+android
+ios
+linux
+macos
+windows
+
+# Arquivos locais que não devem entrar na imagem
+.env
+.env.*
+*.log
