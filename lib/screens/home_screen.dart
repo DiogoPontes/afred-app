@@ -2,6 +2,7 @@
 import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'focus_screen.dart';
 import 'detect_rules_screen.dart';
@@ -234,6 +235,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return const CircleAvatar(radius: 14, child: Icon(Icons.person, size: 16));
+  }
+
+  Future<void> _enableWebNotifications() async {
+    final permission = await NotificationService.requestWebPermission();
+    if (!mounted) return;
+
+    final message = switch (permission) {
+      'granted' => 'Notificações do navegador ativadas.',
+      'denied' => 'Permissão bloqueada. Altere nas configurações do navegador.',
+      'unsupported' => 'Este navegador não oferece suporte a notificações.',
+      _ => 'Não foi possível ativar as notificações.',
+    };
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   void _confirmSignOut() {
@@ -626,6 +643,12 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
               icon: const Icon(Icons.chevron_right),
               onPressed: () => _changeDay(1)),
+          if (kIsWeb)
+            IconButton(
+              tooltip: 'Ativar notificações do navegador',
+              icon: const Icon(Icons.notifications_active_outlined),
+              onPressed: _enableWebNotifications,
+            ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             onSelected: (val) async {
