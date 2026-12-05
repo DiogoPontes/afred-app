@@ -145,6 +145,7 @@ class _AuthGateState extends State<AuthGate> {
     final sync = DataSyncService();
     debugPrint('AuthGate: iniciando hidratação dos dados...');
     await sync.hydrateFromSupabase();
+    await NotificationService.rescheduleStudyNotifications();
     sync.startWatching();
 
     if (mounted) {
