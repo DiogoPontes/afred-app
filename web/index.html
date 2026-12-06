@@ -4,43 +4,84 @@
   <!--
     If you are serving your web app in a path other than the root, change the
     href value below to reflect the base path you are serving from.
-
     The path provided below has to start and end with a slash "/" in order for
     it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Alfred">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="alfred">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>alfred</title>
+  <title>Alfred</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    #alfred-startup-diagnostic {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      overflow: auto;
+      box-sizing: border-box;
+      padding: 28px 20px;
+      background: #fff;
+      color: #202124;
+      font: 16px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-wrap: anywhere;
+    }
+    #alfred-startup-diagnostic h1 { font-size: 22px; }
+    #alfred-startup-diagnostic pre {
+      white-space: pre-wrap;
+      background: #f1f3f4;
+      padding: 12px;
+      border-radius: 8px;
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="alfred-startup-diagnostic" role="alert">
+    <h1>O Alfred encontrou um erro ao iniciar</h1>
+    <p>Envie uma captura desta tela para a equipe de suporte.</p>
+    <pre id="alfred-startup-diagnostic-details"></pre>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    (function () {
+      function showStartupError(details) {
+        var panel = document.getElementById('alfred-startup-diagnostic');
+        var output = document.getElementById('alfred-startup-diagnostic-details');
+        if (!panel || !output) return;
+        output.textContent = String(details || 'Erro sem detalhes disponíveis');
+        panel.style.display = 'block';
+      }
+
+      window.addEventListener('error', function (event) {
+        var details = event.message || 'Erro JavaScript';
+        if (event.filename) details += '\\nArquivo: ' + event.filename;
+        if (event.lineno) details += '\\nLinha: ' + event.lineno;
+        showStartupError(details);
+      });
+
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason;
+        showStartupError(
+          'Falha assíncrona não tratada: ' +
+          (reason && reason.stack ? reason.stack : String(reason))
+        );
+      });
+
+      window.__alfredShowStartupError = showStartupError;
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async
+    onerror="window.__alfredShowStartupError('Não foi possível carregar flutter_bootstrap.js')"></script>
 </body>
 </html>
