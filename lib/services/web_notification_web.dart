@@ -28,13 +28,13 @@ class WebNotificationBridge {
     if (api == null) return 'unsupported';
 
     try {
-      final result = js_util.callMethod<Object?>(
+      final result = js_util.callMethod<Object>(
         api,
         'requestPermission',
         const [],
       );
-      final permission = await js_util.promiseToFuture<Object?>(result);
-      return permission?.toString() ?? 'default';
+      final permission = await js_util.promiseToFuture<Object>(result);
+      return permission.toString();
     } catch (_) {
       // Alguns navegadores só permitem solicitar permissão em contextos
       // específicos ou diretamente após uma interação do usuário.
