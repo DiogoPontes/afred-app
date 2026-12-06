@@ -1,62 +1,141 @@
+import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'theme/alfred_theme.dart';
 import 'screens/home_screen.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'screens/login_screen.dart';
 import 'services/notification_service.dart';
 import 'services/supabase_service.dart';
 import 'services/data_sync_service.dart';
-import 'screens/login_screen.dart';
-import 'dart:async';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await SupabaseService.initialize();
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('ALFRED_DIAGNOSTIC_FLUTTER_ERROR: ${details.exceptionAsString()}');
+  };
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    debugPrint('ALFRED_DIAGNOSTIC_PLATFORM_ERROR: $error');
+    debugPrintStack(stackTrace: stackTrace);
+    return true;
+  };
 
-  await Hive.initFlutter();
+  var stage = 'Inicialização do Supabase';
 
-  await Hive.openBox('alfred_box');
-  await Hive.openBox('alfred_sessions');
-  await Hive.openBox('alfred_modules');
-  await Hive.openBox('alfred_finance_categories');
-  await Hive.openBox('cards');
+  try {
+    await SupabaseService.initialize();
 
-  await Hive.openBox('activities');
-  await Hive.openBox('activity_logs');
-  await Hive.openBox('workout_plans');
+    stage = 'Inicialização do armazenamento local (Hive)';
+    await Hive.initFlutter();
 
-  await Hive.openBox('alfred_reading_books');
-  await Hive.openBox('alfred_reading_activities');
+    const boxes = [
+      'alfred_box',
+      'alfred_sessions',
+      'alfred_modules',
+      'alfred_finance_categories',
+      'cards',
+      'activities',
+      'activity_logs',
+      'workout_plans',
+      'alfred_reading_books',
+      'alfred_reading_activities',
+      'alfred_detect_rules',
+      'meal_types',
+      'alfred_study_types',
+      'alfred_study_activities',
+      'alfred_study_schedules',
+      'alfred_study_disciplines',
+      'investments',
+      'investment_categories',
+      'alfred_shopping_products',
+      'alfred_shopping_list',
+      'alfred_shopping_saved',
+      'finance_events',
+      'alfred_routine_actions',
+      'alfred_routine_items',
+    ];
 
-  await Hive.openBox('alfred_detect_rules');
-  await Hive.openBox('meal_types');
+    for (final boxName in boxes) {
+      stage = 'Abertura do armazenamento: $boxName';
+      await Hive.openBox(boxName);
+    }
 
-  await Hive.openBox('alfred_study_types');
-  await Hive.openBox('alfred_study_activities');
-  await Hive.openBox('alfred_study_schedules');
-  await Hive.openBox('alfred_study_disciplines');
+    stage = 'Configuração de idioma e datas';
+    await initializeDateFormatting('pt_BR');
 
-  await Hive.openBox('investments');
-  await Hive.openBox('investment_categories');
+    stage = 'Inicialização das notificações';
+    await NotificationService.init();
 
-  await Hive.openBox('alfred_shopping_products');
-  await Hive.openBox('alfred_shopping_list');
-  await Hive.openBox('alfred_shopping_saved');
-  await Hive.openBox('finance_events');
-  await Hive.openBox('alfred_routine_actions');
-  await Hive.openBox('alfred_routine_items');
-  
-  await initializeDateFormatting('pt_BR');
+    stage = 'Agendamento das notificações de estudo';
+    await NotificationService.rescheduleStudyNotifications();
 
-  await NotificationService.init();
-  await NotificationService.rescheduleStudyNotifications();
+    debugPrint('ALFRED_DIAGNOSTIC: inicialização concluída');
+    runApp(const AlfredApp());
+  } catch (error, stackTrace) {
+    debugPrint('ALFRED_DIAGNOSTIC_FAILURE_STAGE: $stage');
+    debugPrint('ALFRED_DIAGNOSTIC_FAILURE: $error');
+    debugPrintStack(stackTrace: stackTrace);
+    runApp(StartupErrorApp(stage: stage, error: error));
+  }
+}
 
- 
-  
-  runApp(const AlfredApp());
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({
+    super.key,
+    required this.stage,
+    required this.error,
+  });
+
+  final String stage;
+  final Object error;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.warning_amber_rounded, size: 48, color: Colors.deepOrange),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'O Alfred não conseguiu iniciar',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Etapa em que ocorreu a falha:'),
+                  const SizedBox(height: 4),
+                  SelectableText(stage, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  const Text('Detalhes técnicos:'),
+                  const SizedBox(height: 4),
+                  SelectableText(error.toString()),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Envie uma captura desta tela para a equipe de suporte.',
+                    style: TextStyle(color: Colors.black54),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class AlfredApp extends StatelessWidget {
