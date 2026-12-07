@@ -294,6 +294,7 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
     required IconData icon,
     required Color color,
     String? footnote,
+    String? valueText,
   }) {
     return Card(
       elevation: 0,
@@ -315,7 +316,7 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                _currency.format(value),
+                valueText ?? _currency.format(value),
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: color,
@@ -686,6 +687,7 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
                           icon: Icons.receipt_long_outlined,
                           color: const Color(0xFF9B72CF),
                           footnote: 'registros encontrados',
+                          valueText: count.toString(),
                         ),
                       ),
                     ],
