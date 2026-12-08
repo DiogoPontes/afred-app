@@ -568,7 +568,7 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
 
   Widget _categoryChart() {
     final totals = _categoryTotals;
-    if (totals.isEmpty) {
+    if (_categoryTotalsAll.isEmpty) {
       return const _EmptyState(
         icon: Icons.pie_chart_outline,
         message: 'Não há despesas para os filtros selecionados.',
@@ -605,24 +605,28 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
           children: [
             SizedBox(
               height: 230,
-              child: PieChart(
-                PieChartData(
-                  sections: sections,
-                  centerSpaceRadius: 48,
-                  sectionsSpace: 3,
-                  borderData: FlBorderData(show: false),
-                  pieTouchData: PieTouchData(
-                    touchCallback: (event, response) {
-                      final index = response?.touchedSection?.touchedSectionIndex;
-                      if (index != null && index >= 0 && index < entries.length) {
-                        setState(() => _touchedPieIndex = index);
-                      } else if (_touchedPieIndex != -1) {
-                        setState(() => _touchedPieIndex = -1);
-                      }
-                    },
-                  ),
-                ),
-              ),
+              child: entries.isEmpty
+                  ? const Center(
+                      child: Text('Todas as categorias estão ocultas. Use o ícone de olho para incluir alguma.'),
+                    )
+                  : PieChart(
+                      PieChartData(
+                        sections: sections,
+                        centerSpaceRadius: 48,
+                        sectionsSpace: 3,
+                        borderData: FlBorderData(show: false),
+                        pieTouchData: PieTouchData(
+                          touchCallback: (event, response) {
+                            final index = response?.touchedSection?.touchedSectionIndex;
+                            if (index != null && index >= 0 && index < entries.length) {
+                              setState(() => _touchedPieIndex = index);
+                            } else if (_touchedPieIndex != -1) {
+                              setState(() => _touchedPieIndex = -1);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
             ),
             const SizedBox(height: 8),
             ...List.generate(_categoryTotalsAll.length, (index) {
