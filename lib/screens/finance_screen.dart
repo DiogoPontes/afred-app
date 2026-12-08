@@ -1732,20 +1732,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
             tooltip: 'Gráficos',
             icon: const Icon(Icons.pie_chart_outline),
             onPressed: () {
-              final filteredResult = _filteredFinanceItemsWithTotal();
-              final items =
-                  (filteredResult['items'] as List<Map<String, dynamic>>?) ?? [];
-              final runningTotal =
-                  (filteredResult['total'] as double?) ?? 0.0;
-
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => FinanceChartsScreen(
-                    box: box,
-                    items: items,
-                    total: runningTotal,
-                  ),
+                  builder: (_) => FinanceChartsScreen(box: box),
                 ),
               );
             },
