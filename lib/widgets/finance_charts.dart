@@ -625,45 +625,86 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            ...List.generate(entries.length, (index) {
-              final entry = entries[index];
-              final color = _palette[index % _palette.length];
-              final percent = total > 0 ? entry.value / total * 100 : 0;
-              return InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _openCategory(entry.key),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(4),
+            ...List.generate(_categoryTotalsAll.length, (index) {
+              final entry = _categoryTotalsAll[index];
+              final visibleIndex = entries.indexWhere((item) => item.key == entry.key);
+              final isVisible = visibleIndex >= 0;
+              final color = _palette[
+                  (isVisible ? visibleIndex : index) % _palette.length];
+              final percent = total > 0 && isVisible
+                  ? entry.value / total * 100
+                  : 0.0;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => _openCategory(entry.key),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: isVisible ? color : Theme.of(context).colorScheme.outlineVariant,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(entry.key, style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: isVisible ? null : Theme.of(context).colorScheme.onSurfaceVariant,
+                                      decoration: isVisible ? null : TextDecoration.lineThrough,
+                                    )),
+                                    Text(
+                                      isVisible
+                                          ? '${percent.toStringAsFixed(1)}% do total visível'
+                                          : 'Categoria retirada do gráfico',
+                                      style: Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (isVisible)
+                                Text(_currency.format(entry.value), style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                )),
+                              const SizedBox(width: 6),
+                              const Icon(Icons.chevron_right, size: 18),
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(entry.key, style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                            )),
-                            Text('${percent.toStringAsFixed(1)}% do total',
-                              style: Theme.of(context).textTheme.bodySmall),
-                          ],
-                        ),
+                    ),
+                    IconButton(
+                      tooltip: isVisible ? 'Retirar do gráfico' : 'Incluir no gráfico',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        setState(() {
+                          if (isVisible) {
+                            _hiddenCategories.add(entry.key);
+                          } else {
+                            _hiddenCategories.remove(entry.key);
+                          }
+                          _touchedPieIndex = -1;
+                        });
+                      },
+                      icon: Icon(
+                        isVisible ? Icons.visibility : Icons.visibility_off,
+                        color: isVisible
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outline,
                       ),
-                      Text(_currency.format(entry.value), style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                      )),
-                      const SizedBox(width: 5),
-                      const Icon(Icons.chevron_right, size: 20),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               );
             }),
