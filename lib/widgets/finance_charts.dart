@@ -7,9 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
-/// Painel de gráficos e estatísticas financeiras.
-/// Os itens recebidos respeitam as regras de período, cartão, faturas e
-/// parcelamentos já aplicadas pela tela principal de Finanças.
+/// Painel independente de gráficos e estatísticas financeiras.
+/// Os dados são lidos diretamente do histórico financeiro no Hive e os
+/// filtros desta tela não dependem da seleção da tela principal de Finanças.
 class FinanceChartsScreen extends StatefulWidget {
   final Box box;
   final List<Map<String, dynamic>>? items;
@@ -58,7 +58,15 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
   String _card = 'Todos';
   String? _category;
   DateTimeRange? _customRange;
+  int _selectedMonth = DateTime.now().month;
+  int _selectedYear = DateTime.now().year;
+  final Set<String> _hiddenCategories = <String>{};
   int _touchedPieIndex = -1;
+
+  static const List<String> _monthNames = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ];
 
   @override
   void initState() {
@@ -149,6 +157,10 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
         start = DateTime(now.year);
         end = DateTime(now.year + 1);
         break;
+      case 'Mês específico':
+        start = DateTime(_selectedYear, _selectedMonth);
+        end = DateTime(_selectedYear, _selectedMonth + 1);
+        break;
       case 'Personalizado':
         if (_customRange != null) {
           start = DateTime(
@@ -195,6 +207,17 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
     return values;
   }
 
+  List<int> get _availableYears {
+    final years = _items
+        .map(_dateOf)
+        .whereType<DateTime>()
+        .map((date) => date.year)
+        .toSet();
+    years.add(DateTime.now().year);
+    final result = years.toList()..sort((a, b) => b.compareTo(a));
+    return result;
+  }
+
   List<String> get _cards {
     final values = _items
         .map((item) => (item['cardName'] ?? '').toString().trim())
@@ -211,8 +234,8 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
         .fold<double>(0, (sum, item) => sum + _amount(item));
   }
 
-  LinkedHashMap<String, double> get _categoryTotals {
-    final result = LinkedHashMap<String, double>();
+  List<MapEntry<String, double>> get _categoryTotalsAll {
+    final result = <String, double>{};
     for (final item in _filteredItems) {
       if (_isIncome(item)) continue;
       final category = _categoryOf(item);
@@ -220,7 +243,17 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
     }
     final entries = result.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    return LinkedHashMap.fromEntries(entries);
+    return entries;
+  }
+
+  LinkedHashMap<String, double> get _categoryTotals {
+    final result = LinkedHashMap<String, double>();
+    for (final entry in _categoryTotalsAll) {
+      if (!_hiddenCategories.contains(entry.key)) {
+        result[entry.key] = entry.value;
+      }
+    }
+    return result;
   }
 
   Future<void> _selectCustomRange() async {
@@ -359,6 +392,10 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
                     _card = 'Todos';
                     _category = null;
                     _customRange = null;
+                    _selectedMonth = DateTime.now().month;
+                    _selectedYear = DateTime.now().year;
+                    _hiddenCategories.clear();
+                    _touchedPieIndex = -1;
                   }),
                   child: const Text('Limpar'),
                 ),
@@ -381,6 +418,7 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
                 'Este mês',
                 'Últimos 30 dias',
                 'Este ano',
+                'Mês específico',
                 'Personalizado',
               ].map((value) => DropdownMenuItem(
                 value: value,
@@ -390,10 +428,75 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
                 if (value == 'Personalizado') {
                   _selectCustomRange();
                 } else {
-                  setState(() => _period = value ?? 'Todos');
+                  setState(() {
+                    _period = value ?? 'Todos';
+                    _touchedPieIndex = -1;
+                  });
                 }
               },
             ),
+            if (_period == 'Mês específico') ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: DropdownButtonFormField<int>(
+                      value: _selectedMonth,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Mês',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: List.generate(12, (index) => index + 1)
+                          .map((month) => DropdownMenuItem(
+                                value: month,
+                                child: Text(_monthNames[month - 1]),
+                              ))
+                          .toList(),
+                      onChanged: (month) {
+                        if (month != null) {
+                          setState(() {
+                            _selectedMonth = month;
+                            _touchedPieIndex = -1;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<int>(
+                      value: _availableYears.contains(_selectedYear)
+                          ? _selectedYear
+                          : _availableYears.first,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Ano',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: _availableYears
+                          .map((year) => DropdownMenuItem(
+                                value: year,
+                                child: Text(year.toString()),
+                              ))
+                          .toList(),
+                      onChanged: (year) {
+                        if (year != null) {
+                          setState(() {
+                            _selectedYear = year;
+                            _touchedPieIndex = -1;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (_period == 'Personalizado' && _customRange != null) ...[
               const SizedBox(height: 6),
               Align(
