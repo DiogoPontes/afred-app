@@ -53,7 +53,7 @@ class _FinanceChartsScreenState extends State<FinanceChartsScreen> {
   static const String _expenses = 'Despesas';
   static const String _incomes = 'Receitas';
 
-  String _period = 'Todos';
+  String _period = 'Este mês';
   String _type = _allTypes;
   String _card = 'Todos';
   String? _category;
