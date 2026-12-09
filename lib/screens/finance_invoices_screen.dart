@@ -60,9 +60,8 @@ class _FinanceInvoicesScreenState extends State<FinanceInvoicesScreen> {
       final card = Map<String, dynamic>.from(cardRaw);
       final closingDay = int.tryParse(card['closingDay']?.toString() ?? '') ?? 1;
 
-      // Mantém a mesma regra de fechamento já usada pela tela Finanças.
-      if (purchaseDate.day < closingDay) continue;
-
+      // Consolida todas as compras no crédito no ciclo correspondente:
+      // antes do fechamento vencem no ciclo atual; após o fechamento, no próximo.
       final due = _invoiceDueDate(purchaseDate, card);
       final id = _invoiceId(cardId, due);
       final amount = item['amount'] is num
