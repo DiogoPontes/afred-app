@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../widgets/finance_charts.dart';
 import 'investments_screen.dart';
+import 'finance_invoices_screen.dart';
 import '../widgets/finance_record_form.dart';
 import 'finance_events_screen.dart';
 
@@ -35,7 +36,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   final box = Hive.box('alfred_box');
   late Box categoriesBox;
 
-  PeriodPreset _period = PeriodPreset.today;
+  PeriodPreset _period = PeriodPreset.month;
   DateTimeRange? _customRange;
   String? _selectedCategory;
   String? _selectedCardType; // guarda NOME do cartão filtrado
@@ -89,8 +90,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
       _dropdownValue = 'Ano';
     } else {
-      // A tela geral de Finanças continua iniciando em Hoje.
-      _dropdownValue = 'Hoje';
+      // A tela geral de Finanças inicia no mês atual.
+      _period = PeriodPreset.month;
+      _dropdownValue = 'Mês atual';
     }
 
     if (widget.openAddForm) {
@@ -1653,6 +1655,31 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 
 
+  Widget _overviewMetric(String label, double value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'R\$ ${value.toStringAsFixed(2)}',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ---- BUILD ----
   @override
   Widget build(BuildContext context) {
@@ -1661,6 +1688,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final List<String> periodOptions = [
       'Hoje',
       'Semana',
+      'Mês atual',
       'Mês (escolher)',
       'Trimestre',
       'Semestre',
@@ -1725,6 +1753,16 @@ class _FinanceScreenState extends State<FinanceScreen> {
                     ),
                   ],
                 ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Faturas',
+            icon: const Icon(Icons.receipt_long),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const FinanceInvoicesScreen()),
               );
             },
           ),
@@ -1806,6 +1844,66 @@ class _FinanceScreenState extends State<FinanceScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Card(
+                          elevation: 1,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Visão geral • ${_labelForPeriod()}',
+                                        style: const TextStyle(fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                    Icon(
+                                      net >= 0 ? Icons.trending_up : Icons.trending_down,
+                                      color: net >= 0 ? Colors.green : Colors.red,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(child: _overviewMetric('Receitas', totalIncomes, Colors.green)),
+                                    const SizedBox(width: 8),
+                                    Expanded(child: _overviewMetric('Despesas', totalExpenses, Colors.red)),
+                                    const SizedBox(width: 8),
+                                    Expanded(child: _overviewMetric('Saldo', net, net >= 0 ? Colors.green : Colors.red)),
+                                  ],
+                                ),
+                                if (futureExpenses > 0) ...[
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.orange.withOpacity(0.10),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.schedule, size: 16, color: Colors.orange.shade800),
+                                        const SizedBox(width: 8),
+                                        Expanded(child: Text('Despesas futuras', style: TextStyle(color: Colors.orange.shade900))),
+                                        Text(
+                                          'R\$ ${futureExpenses.toStringAsFixed(2)}',
+                                          style: TextStyle(fontWeight: FontWeight.w700, color: Colors.orange.shade900),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Row(children: [
                           IconButton(
                             icon: Icon(_filtersExpanded ? Icons.expand_less : Icons.expand_more),
@@ -1833,6 +1931,12 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                   _advanced = AdvancedPeriod.none;
                                   _customRange = null;
                                                             });
+                              } else if (v == 'Mês atual') {
+                                setState(() {
+                                  _period = PeriodPreset.month;
+                                  _advanced = AdvancedPeriod.none;
+                                  _customRange = null;
+                                });
                               } else if (v == 'Mês (escolher)') {
                                 await _pickMonthNamed();
                               } else if (v == 'Trimestre') {
