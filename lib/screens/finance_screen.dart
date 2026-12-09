@@ -2285,6 +2285,7 @@ Future<String?> showFinanceCardForm(BuildContext context, dynamic hiveKey) async
     nameCtrl.text = (existing['name'] ?? '') as String;
     type = (existing['type'] ?? 'Crédito') as String;
     closingDay = (existing['closingDay'] is int) ? (existing['closingDay'] as int) : 1;
+    dueDay = (existing['dueDay'] is int) ? (existing['dueDay'] as int) : closingDay;
   }
 
   return await showModalBottomSheet<String?>(
@@ -2335,6 +2336,17 @@ Future<String?> showFinanceCardForm(BuildContext context, dynamic hiveKey) async
                       decoration: const InputDecoration(labelText: 'Dia de virada do ciclo'),
                     ),
                     const SizedBox(height: 12),
+                    DropdownButtonFormField<int>(
+                      value: dueDay,
+                      items: List.generate(31, (i) => i + 1).map((day) {
+                        return DropdownMenuItem(value: day, child: Text(day.toString()));
+                      }).toList(),
+                      onChanged: (value) {
+                        setModal(() => dueDay = value ?? closingDay);
+                      },
+                      decoration: const InputDecoration(labelText: 'Dia de vencimento da fatura'),
+                    ),
+                    const SizedBox(height: 12),
                   ],
                   const SizedBox(height: 16),
                   SizedBox(
@@ -2356,6 +2368,7 @@ Future<String?> showFinanceCardForm(BuildContext context, dynamic hiveKey) async
                           'name': nm,
                           'type': type,
                           'closingDay': type == 'Crédito' ? closingDay : null,
+                          'dueDay': type == 'Crédito' ? dueDay : null,
                         };
 
                         cardsBox.put(id, card);
