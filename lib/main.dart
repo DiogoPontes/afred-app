@@ -58,6 +58,7 @@ Future<void> main() async {
       'alfred_shopping_list',
       'alfred_shopping_saved',
       'finance_events',
+      'finance_invoice_payments',
       'alfred_routine_actions',
       'alfred_routine_items',
     ];
