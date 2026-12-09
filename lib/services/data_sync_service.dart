@@ -27,6 +27,7 @@ class DataSyncService {
     'investments',
     'investment_categories',
     'finance_events',
+    'finance_invoice_payments',
     'alfred_routine_actions',
     'alfred_routine_items',
   ];
