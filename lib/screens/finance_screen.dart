@@ -2279,6 +2279,7 @@ Future<String?> showFinanceCardForm(BuildContext context, dynamic hiveKey) async
   final nameCtrl = TextEditingController();
   String type = 'Crédito';
   int closingDay = 1;
+  int dueDay = 1;
 
   if (hiveKey != null) {
     final existing = Map<String, dynamic>.from(cardsBox.get(hiveKey) as Map);
