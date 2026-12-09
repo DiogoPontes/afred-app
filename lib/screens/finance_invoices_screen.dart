@@ -26,7 +26,7 @@ class _FinanceInvoicesScreenState extends State<FinanceInvoicesScreen> {
     final year = date.year + ((monthIndex) ~/ 12);
     final month = (monthIndex % 12) + 1;
     final lastDay = DateTime(year, month + 1, 0).day;
-    return DateTime(year, month, date.day.clamp(1, lastDay), 12);
+    return DateTime(year, month, date.day.clamp(1, lastDay).toInt(), 12);
   }
 
   DateTime _invoiceDueDate(DateTime purchase, Map card) {
@@ -34,7 +34,7 @@ class _FinanceInvoicesScreenState extends State<FinanceInvoicesScreen> {
     final dueDay = int.tryParse(card['dueDay']?.toString() ?? '') ?? closingDay;
     final target = purchase.day >= closingDay ? _addMonth(purchase) : purchase;
     final lastDay = DateTime(target.year, target.month + 1, 0).day;
-    return DateTime(target.year, target.month, dueDay.clamp(1, lastDay), 12);
+    return DateTime(target.year, target.month, dueDay.clamp(1, lastDay).toInt(), 12);
   }
 
   String _invoiceId(String cardId, DateTime due) =>
@@ -239,7 +239,7 @@ class _FinanceInvoicesScreenState extends State<FinanceInvoicesScreen> {
                               children: [
                                 Row(children: [
                                   CircleAvatar(
-                                    backgroundColor: color.withValues(alpha: 0.12),
+                                    backgroundColor: color.withOpacity(0.12),
                                     child: Icon(Icons.credit_card, color: color),
                                   ),
                                   const SizedBox(width: 12),
