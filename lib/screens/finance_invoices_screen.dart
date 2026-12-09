@@ -125,6 +125,19 @@ class _FinanceInvoicesScreenState extends State<FinanceInvoicesScreen> {
     final record = previous is Map
         ? Map<String, dynamic>.from(previous)
         : <String, dynamic>{};
+    final actionAt = DateTime.now();
+    final history = record['paymentHistory'] is List
+        ? List<Map<String, dynamic>>.from(
+            (record['paymentHistory'] as List).whereType<Map>().map(
+              (entry) => Map<String, dynamic>.from(entry),
+            ),
+          )
+        : <Map<String, dynamic>>[];
+    history.add({
+      'action': paid ? 'paid' : 'reopened',
+      'timestamp': actionAt.toIso8601String(),
+      'amount': invoice['amount'],
+    });
     record.addAll({
       'invoiceId': invoice['id'],
       'cardId': invoice['cardId'],
@@ -132,12 +145,13 @@ class _FinanceInvoicesScreenState extends State<FinanceInvoicesScreen> {
       'dueDate': (invoice['dueDate'] as DateTime).toIso8601String(),
       'amountAtPayment': invoice['amount'],
       'isPaid': paid,
-      'updatedAt': DateTime.now().toIso8601String(),
+      'updatedAt': actionAt.toIso8601String(),
+      'paymentHistory': history,
     });
     if (paid) {
-      record['paidAt'] = DateTime.now().toIso8601String();
+      record['paidAt'] = actionAt.toIso8601String();
     } else {
-      record['reopenedAt'] = DateTime.now().toIso8601String();
+      record['reopenedAt'] = actionAt.toIso8601String();
     }
     await _payments.put(invoice['id'], record);
   }
