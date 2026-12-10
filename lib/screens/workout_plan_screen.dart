@@ -197,7 +197,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
                   if(exercises.isEmpty)
                     Container(
                       padding:const EdgeInsets.all(16),
-                      decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),
+                      decoration:BoxDecoration(color:Theme.of(context).colorScheme.primaryContainer.withOpacity(0.18),borderRadius:BorderRadius.circular(12)),
                       child:const Text('Adicione exercícios da biblioteca para montar esta ficha.'),
                     )
                   else
