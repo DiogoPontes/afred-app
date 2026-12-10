@@ -208,9 +208,9 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
                       return Card(
                         child:ListTile(
                           contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
-                          leading:CircleAvatar(child:Text('\${index+1}')),
+                          leading:CircleAvatar(child:Text('${index+1}')),
                           title:Text(exercise['name']?.toString()??''),
-                          subtitle:Text('\${exercise['sets']??3} séries × \${exercise['repetitions']??10} reps • \${weight.toStringAsFixed(1)} kg • \${rest}s descanso'),
+                          subtitle:Text('${exercise['sets']??3} séries × ${exercise['repetitions']??10} reps • ${weight.toStringAsFixed(1)} kg • ${rest}s descanso'),
                           onTap:()async{await _editExerciseConfig(exercises,index);setModal((){});},
                           trailing:IconButton(icon:const Icon(Icons.delete_outline),tooltip:'Remover da ficha',onPressed:()=>setModal(()=>exercises.removeAt(index))),
                         ),
@@ -231,7 +231,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
                       final name=nameCtrl.text.trim();
                       if(name.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Informe um nome para a ficha.')));return;}
                       if(selectedGroups.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Selecione ao menos um grupo muscular.')));return;}
-                      final key=existing?['_key']??'plan_\${DateTime.now().microsecondsSinceEpoch}';
+                      final key=existing?['_key']??'plan_${DateTime.now().microsecondsSinceEpoch}';
                       await _plansBox.put(key,{
                         'name':name,
                         'muscleGroups':selectedGroups,
@@ -260,7 +260,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
       context:context,
       builder:(dialogContext)=>AlertDialog(
         title:const Text('Excluir ficha'),
-        content:Text('Excluir "\${plan['name']}"? Esta ação não pode ser desfeita.'),
+        content:Text('Excluir "${plan['name']}"? Esta ação não pode ser desfeita.'),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancelar')),
           ElevatedButton(
@@ -338,12 +338,12 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
                     Row(children:[
                       const Icon(Icons.fitness_center,size:17),
                       const SizedBox(width:7),
-                      Text('\${exercises.length} exercício(s)',style:Theme.of(context).textTheme.bodySmall),
+                      Text('${exercises.length} exercício(s)',style:Theme.of(context).textTheme.bodySmall),
                     ]),
                     if(exercises.isNotEmpty)...[
                       const SizedBox(height:8),
                       Text(exercises.take(3).map((e)=>e['name']?.toString()??'').join(' • '),style:Theme.of(context).textTheme.bodySmall,maxLines:2,overflow:TextOverflow.ellipsis),
-                      if(exercises.length>3)Text('+ \${exercises.length-3} exercícios',style:Theme.of(context).textTheme.bodySmall),
+                      if(exercises.length>3)Text('+ ${exercises.length-3} exercícios',style:Theme.of(context).textTheme.bodySmall),
                     ],
                   ]),
                 ),
