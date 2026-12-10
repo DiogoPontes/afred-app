@@ -136,7 +136,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
   }
 
   Future<void> _showAddOrEdit({Map<String,dynamic>? existing}) async {
-    final nameCtrl=TextEditingController(text:existing?['name'] as String???'');
+    final nameCtrl=TextEditingController(text:existing?['name'] as String? ?? '');
     final selectedGroups=List<String>.from(existing?['muscleGroups'] as List? ?? []);
     final selectedDays=List<int>.from(existing?['weekdays'] as List? ?? []);
     final exercises=(existing?['exercises'] as List? ?? [])
