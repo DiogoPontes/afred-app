@@ -52,6 +52,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
   void initState() { super.initState(); _seedDefaults(); }
 
   Future<void> _seedDefaults() async {
+    if (_box.get('__default_library_seeded') == true) return;
     for (final exercise in _defaults) {
       final id = exercise['id']!;
       if (!_box.containsKey(id)) {
@@ -62,6 +63,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
         });
       }
     }
+    await _box.put('__default_library_seeded', true);
   }
 
   List<Map<String, dynamic>> _exercises() {
