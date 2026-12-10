@@ -111,7 +111,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                   onPressed:() async {
                     final name=nameCtrl.text.trim();
                     if(name.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Informe o nome do exercício.')));return;}
-                    final exerciseKey=key??'custom_\${DateTime.now().microsecondsSinceEpoch}';
+                    final exerciseKey=key??'custom_${DateTime.now().microsecondsSinceEpoch}';
                     await _box.put(exerciseKey,{
                       'id':exerciseKey.toString(),'name':name,'muscleGroup':group,
                       'equipment':equipmentCtrl.text.trim(),
@@ -137,7 +137,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
       context:context,
       builder:(dialogContext)=>AlertDialog(
         title:const Text('Excluir exercício'),
-        content:Text('Excluir "\${exercise['name']}" da biblioteca? As fichas que já guardaram este exercício manterão seus dados.'),
+        content:Text('Excluir "${exercise['name']}" da biblioteca? As fichas que já guardaram este exercício manterão seus dados.'),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancelar')),
           TextButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Excluir')),
