@@ -44,6 +44,7 @@ Future<void> main() async {
       'activities',
       'activity_logs',
       'workout_plans',
+      'workout_exercises',
       'alfred_reading_books',
       'alfred_reading_activities',
       'alfred_detect_rules',
