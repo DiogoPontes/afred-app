@@ -67,7 +67,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
     final endedAt = _session['finishedAt'] == null
         ? DateTime.now()
         : DateTime.tryParse(_session['finishedAt'].toString()) ?? DateTime.now();
-    _elapsedSeconds = endedAt.difference(startedAt).inSeconds.clamp(0, 864000);
+    _elapsedSeconds = endedAt.difference(startedAt).inSeconds.clamp(0, 864000).toInt();
   }
 
   String _formatDuration(int seconds) {
