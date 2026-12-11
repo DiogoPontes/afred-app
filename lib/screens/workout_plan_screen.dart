@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'exercise_library_screen.dart';
+import 'workout_execution_screen.dart';
 
 class WorkoutPlanScreen extends StatefulWidget {
   const WorkoutPlanScreen({Key? key}) : super(key: key);
@@ -11,6 +12,7 @@ class WorkoutPlanScreen extends StatefulWidget {
 class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
   final Box _plansBox = Hive.box('workout_plans');
   final Box _exerciseBox = Hive.box('workout_exercises');
+  final Box _sessionsBox = Hive.box('workout_sessions');
 
   static const List<String> _allMuscleGroups = [
     'Peito','Costas','Ombro','Bíceps','Tríceps','Antebraço',
@@ -255,6 +257,87 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
     if(mounted)setState((){});
   }
 
+  Future<void> _openWorkout(Map<String, dynamic> plan) async {
+    final planKey = plan['_key'].toString();
+    final planExercises = (plan['exercises'] as List? ?? [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+
+    if (planExercises.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Adicione exercícios à ficha antes de iniciar.')),
+      );
+      return;
+    }
+
+    String? sessionKey;
+    for (final key in _sessionsBox.keys) {
+      final raw = _sessionsBox.get(key);
+      if (raw is Map &&
+          raw['status'] == 'in_progress' &&
+          raw['planKey']?.toString() == planKey) {
+        sessionKey = key.toString();
+        break;
+      }
+    }
+
+    if (sessionKey == null) {
+      sessionKey = 'workout_${DateTime.now().microsecondsSinceEpoch}';
+      final executionExercises = <Map<String, dynamic>>[];
+
+      for (final exercise in planExercises) {
+        final setCount = ((exercise['sets'] as num?)?.toInt() ?? 3).clamp(1, 30);
+        final targetReps =
+            ((exercise['repetitions'] as num?)?.toInt() ?? 10).clamp(1, 300);
+        final targetWeight =
+            (exercise['weight'] as num?)?.toDouble() ?? 0.0;
+        final setsData = List.generate(setCount, (index) => {
+          'setNumber': index + 1,
+          'targetRepetitions': targetReps,
+          'targetWeight': targetWeight,
+          'repetitions': targetReps,
+          'weight': targetWeight,
+          'completed': false,
+          'completedAt': null,
+        });
+
+        executionExercises.add({
+          'exerciseId': exercise['exerciseId'],
+          'name': exercise['name']?.toString() ?? 'Exercício',
+          'muscleGroup': exercise['muscleGroup']?.toString() ?? '',
+          'equipment': exercise['equipment']?.toString() ?? '',
+          'sets': setCount,
+          'repetitions': targetReps,
+          'weight': targetWeight,
+          'restSeconds': (exercise['restSeconds'] as num?)?.toInt() ?? 60,
+          'setsData': setsData,
+        });
+      }
+
+      final now = DateTime.now().toIso8601String();
+      await _sessionsBox.put(sessionKey, {
+        'planKey': planKey,
+        'planName': plan['name']?.toString() ?? 'Treino',
+        'status': 'in_progress',
+        'startedAt': now,
+        'updatedAt': now,
+        'finishedAt': null,
+        'durationSeconds': 0,
+        'exercises': executionExercises,
+      });
+    }
+
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WorkoutExecutionScreen(sessionKey: sessionKey!),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _confirmDelete(Map<String,dynamic> plan) async {
     final confirmed=await showDialog<bool>(
       context:context,
@@ -344,6 +427,15 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
                       const SizedBox(height:8),
                       Text(exercises.take(3).map((e)=>e['name']?.toString()??'').join(' • '),style:Theme.of(context).textTheme.bodySmall,maxLines:2,overflow:TextOverflow.ellipsis),
                       if(exercises.length>3)Text('+ ${exercises.length-3} exercícios',style:Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(height:12),
+                      SizedBox(
+                        width:double.infinity,
+                        child:ElevatedButton.icon(
+                          onPressed:()=>_openWorkout(plan),
+                          icon:const Icon(Icons.play_arrow),
+                          label:const Text('Iniciar treino / Retomar'),
+                        ),
+                      ),
                     ],
                   ]),
                 ),
