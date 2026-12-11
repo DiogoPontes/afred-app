@@ -25,6 +25,7 @@ class BackupService {
     'cards',
     'workout_plans',
     'workout_exercises',
+    'workout_sessions',
     'alfred_finance_categories',
     'alfred_shopping_products',
     'alfred_shopping_list',
