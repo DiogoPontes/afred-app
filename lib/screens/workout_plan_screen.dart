@@ -287,9 +287,9 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
       final executionExercises = <Map<String, dynamic>>[];
 
       for (final exercise in planExercises) {
-        final setCount = ((exercise['sets'] as num?)?.toInt() ?? 3).clamp(1, 30);
+        final setCount = ((exercise['sets'] as num?)?.toInt() ?? 3).clamp(1, 30).toInt();
         final targetReps =
-            ((exercise['repetitions'] as num?)?.toInt() ?? 10).clamp(1, 300);
+            ((exercise['repetitions'] as num?)?.toInt() ?? 10).clamp(1, 300).toInt();
         final targetWeight =
             (exercise['weight'] as num?)?.toDouble() ?? 0.0;
         final setsData = List.generate(setCount, (index) => {
