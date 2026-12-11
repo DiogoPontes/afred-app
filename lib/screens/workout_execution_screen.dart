@@ -115,7 +115,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
     _session['exercises'] = exercises;
     await _persist();
 
-    if (completed == true) {
+    if (completed == true && mounted) {
       final rest = (exercise['restSeconds'] as num?)?.toInt() ?? 0;
       if (rest > 0) _startRest(rest);
     }
