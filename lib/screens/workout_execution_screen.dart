@@ -248,7 +248,6 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
                   _formatDuration(_elapsedSeconds),
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        fontFeatures: const [],
                       ),
                 ),
                 const Text('TEMPO DE TREINO'),
