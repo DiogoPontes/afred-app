@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:html' as html;
+
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -21,6 +24,11 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   String _search = '';
   String? _selectedCategory;
   bool _hideValues = false;
+  bool _loadingExchangeRates = false;
+  String? _exchangeRateError;
+  double? _usdBrl;
+  double? _eurBrl;
+  DateTime? _exchangeRatesUpdatedAt;
 
   final List<String> _defaultCategories = [
     'Renda fixa',
@@ -36,6 +44,106 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   void initState() {
     super.initState();
     _ensureDefaultCategories();
+    _loadExchangeRates();
+  }
+
+  Future<void> _loadExchangeRates() async {
+    if (_loadingExchangeRates) return;
+    setState(() {
+      _loadingExchangeRates = true;
+      _exchangeRateError = null;
+    });
+
+    try {
+      final response = await html.HttpRequest.getString(
+        'https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL',
+      ).timeout(const Duration(seconds: 15));
+      final data = jsonDecode(response) as Map<String, dynamic>;
+      final usd = data['USDBRL'] as Map<String, dynamic>?;
+      final eur = data['EURBRL'] as Map<String, dynamic>?;
+      final usdValue = double.tryParse('${usd?['bid'] ?? ''}');
+      final eurValue = double.tryParse('${eur?['bid'] ?? ''}');
+      if (usdValue == null || eurValue == null) {
+        throw const FormatException('Cotação indisponível');
+      }
+      if (!mounted) return;
+      setState(() {
+        _usdBrl = usdValue;
+        _eurBrl = eurValue;
+        _exchangeRatesUpdatedAt = DateTime.now();
+        _exchangeRateError = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _exchangeRateError = 'Não foi possível atualizar as cotações.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loadingExchangeRates = false);
+    }
+  }
+
+  String _formatDateTime(dynamic value) {
+    final date = _parseDate(value)?.toLocal();
+    if (date == null) return 'Sem data';
+    return '${_formatDate(date)} às '
+        '${date.hour.toString().padLeft(2, '0')}:'
+        '${date.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget _buildExchangeRates() {
+    final muted = Theme.of(context).colorScheme.secondary;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Expanded(child: Text('Câmbio de referência', style: TextStyle(fontWeight: FontWeight.w700))),
+            IconButton(
+              tooltip: 'Atualizar cotações',
+              visualDensity: VisualDensity.compact,
+              onPressed: _loadingExchangeRates ? null : _loadExchangeRates,
+              icon: _loadingExchangeRates
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.refresh, size: 19),
+            ),
+          ]),
+          if (_usdBrl != null && _eurBrl != null)
+            Row(children: [
+              Expanded(child: _exchangeRateValue('🇺🇸  Dólar', _usdBrl!)),
+              const SizedBox(width: 12),
+              Expanded(child: _exchangeRateValue('🇪🇺  Euro', _eurBrl!)),
+            ])
+          else if (_loadingExchangeRates)
+            Text('Consultando cotações...', style: TextStyle(color: muted, fontSize: 12))
+          else
+            Text(_exchangeRateError ?? 'Cotação ainda não disponível.', style: TextStyle(color: muted, fontSize: 12)),
+          if (_exchangeRatesUpdatedAt != null) ...[
+            const SizedBox(height: 6),
+            Text('Consultado em ${_formatDateTime(_exchangeRatesUpdatedAt)}', style: TextStyle(color: muted, fontSize: 10)),
+          ],
+          const SizedBox(height: 4),
+          Text('Valores de referência em reais. Não alteram sua carteira.', style: TextStyle(color: muted, fontSize: 10)),
+        ],
+      ),
+    );
+  }
+
+  Widget _exchangeRateValue(String label, double value) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 11)),
+      const SizedBox(height: 3),
+      Text('R\$ ${value.toStringAsFixed(4).replaceAll('.', ',')}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+    ]);
   }
 
   void _ensureDefaultCategories() {
@@ -1027,28 +1135,28 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                 ),
                 _detailRow(
                   'Valor aplicado',
-                  _money(invested),
+                  _hideValues ? '••••••' : _money(invested),
                 ),
                 _detailRow(
                   'Valor atual',
-                  _money(current),
+                  _hideValues ? '••••••' : _money(current),
                 ),
                 _detailRow(
                   'Resultado',
-                  _money(result),
+                  _hideValues ? '••••••' : _money(result),
                   valueColor:
                       result >= 0 ? Colors.green[700] : Colors.red[700],
                 ),
                 _detailRow(
                   'Rentabilidade',
-                  '${percentage.toStringAsFixed(2)}%',
+                  _hideValues ? '••••' : '${percentage.toStringAsFixed(2)}%',
                   valueColor: percentage >= 0
                       ? Colors.green[700]
                       : Colors.red[700],
                 ),
                 _detailRow(
                   'Quantidade',
-                  _number(investment['quantity']).toString(),
+                  _hideValues ? '••••' : _number(investment['quantity']).toString(),
                 ),
                 _detailRow(
                   'Atualizado em',
@@ -1226,6 +1334,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      _buildExchangeRates(),
                       InvestmentSummary(
                         invested: invested,
                         current: current,
@@ -1259,7 +1368,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                       if (latestUpdate != null) ...[
                         const SizedBox(height: 4),
                         Text(
-                          'Última atualização: ${_formatDate(latestUpdate)}',
+                          'Última atualização dos investimentos: ${_formatDateTime(latestUpdate)}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
