@@ -1160,7 +1160,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                 ),
                 _detailRow(
                   'Atualizado em',
-                  _formatDate(investment['updatedAt']),
+                  _formatDateTime(investment['updatedAt']),
                 ),
                 if ((investment['notes'] as String? ?? '').isNotEmpty) ...[
                   const SizedBox(height: 12),
