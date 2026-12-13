@@ -5,6 +5,7 @@ class InvestmentListItem extends StatelessWidget {
   final bool hideValues;
   final String Function(double) moneyFormatter;
   final double Function(dynamic) numberParser;
+  final String Function(dynamic) dateFormatter;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final Future<void> Function() onDelete;
@@ -15,6 +16,7 @@ class InvestmentListItem extends StatelessWidget {
     required this.hideValues,
     required this.moneyFormatter,
     required this.numberParser,
+    required this.dateFormatter,
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
@@ -101,6 +103,11 @@ class InvestmentListItem extends StatelessWidget {
                             style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 10)),
                       ],
                       const SizedBox(height: 5),
+                      Text(
+                        'Atualizado em ${dateFormatter(investment['updatedAt'])}',
+                        style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 9),
+                      ),
+                      const SizedBox(height: 3),
                       Text('Aplicado: ${hideValues ? '••••••' : moneyFormatter(invested)}',
                           style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 10)),
                     ],
