@@ -1438,6 +1438,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                           hideValues: _hideValues,
                           moneyFormatter: _money,
                           numberParser: _number,
+                          dateFormatter: _formatDateTime,
                           onTap: () => _showInvestmentDetails(investment),
                           onEdit: () => _showInvestmentForm(
                             existing: investment,
