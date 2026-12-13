@@ -127,6 +127,22 @@ class InvestmentListItem extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text('Resultado',
                         style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 9)),
+                    const SizedBox(height: 2),
+                    IconButton(
+                      tooltip: 'Excluir carteira',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.redAccent,
+                        size: 19,
+                      ),
+                      onPressed: () => onDelete(),
+                    ),
                   ],
                 ),
               ],
