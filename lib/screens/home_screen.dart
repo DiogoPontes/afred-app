@@ -987,6 +987,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
               FinanceRecordForm(
                 key: const ValueKey('quick_add_finance_form'),
                 embedded: true,
+                reviewBeforeSave: true,
                 initialDescription: widget.extractDescription(textCtrl.text),
                 initialRawText: textCtrl.text,
                 onSaved: () {
