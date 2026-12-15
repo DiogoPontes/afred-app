@@ -1729,3 +1729,4 @@ class _ParseResult {
   final double? amount;
   final String? description;
   final String? method;
+}
