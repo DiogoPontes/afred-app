@@ -15,6 +15,7 @@ class FinanceRecordForm extends StatefulWidget {
     this.initialEventIds,
     this.onSaved,
     this.embedded = false,
+    this.reviewBeforeSave = false,
     required this.availableCards,
     required this.showCardForm,
   }) : super(key: key);
@@ -26,6 +27,7 @@ class FinanceRecordForm extends StatefulWidget {
   final List<String>? initialEventIds;
   final VoidCallback? onSaved;
   final bool embedded;
+  final bool reviewBeforeSave;
 
   final List<Map<String, dynamic>> Function() availableCards;
   final Future<String?> Function(dynamic hiveKey) showCardForm;
@@ -80,6 +82,9 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
   bool _descriptionManuallyEdited = false;
   bool _methodManuallyEdited = false;
   bool _amountManuallyEdited = false;
+  bool _showReview = false;
+  final TextEditingController _correctionCtrl = TextEditingController();
+  String? _reviewMessage;
 
   bool get isEditing => widget.recordKey != null;
 
@@ -179,6 +184,7 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
     titleCtrl.dispose();
     amountCtrl.dispose();
     installmentCtrl.dispose();
+    _correctionCtrl.dispose();
     super.dispose();
   }
 
@@ -949,6 +955,342 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
         parsed.description!.trim() != titleCtrl.text.trim()) {
       titleCtrl.text = parsed.description!;
     }
+
+    _inferCategory(rawText);
+    _inferCard(rawText);
+    _inferDateAndTime(rawText);
+  }
+
+  String _normalized(String value) => _stripAccents(value).toLowerCase();
+
+  void _inferCategory(String rawText) {
+    if (isIncomeSelected || selectedCategory != '(Sem categoria)') return;
+    final normalized = _normalized(rawText);
+    for (final category in catOptions) {
+      if (category == '(Sem categoria)') continue;
+      final candidate = _normalized(category);
+      if (candidate.length >= 3 && normalized.contains(candidate)) {
+        selectedCategory = category;
+        return;
+      }
+    }
+  }
+
+  void _inferCard(String rawText) {
+    if (isIncomeSelected || selectedPaymentMethod != 'Crédito' &&
+        selectedPaymentMethod != 'Débito') return;
+    final normalized = _normalized(rawText);
+    for (final card in widget.availableCards()) {
+      final name = card['name']?.toString() ?? '';
+      if (name.trim().isEmpty) continue;
+      if (normalized.contains(_normalized(name))) {
+        selectedCardKey = card['_key']?.toString();
+        selectedCardName = name;
+        selectedCardType = card['type']?.toString();
+        if (selectedCardType == 'Crédito' || selectedCardType == 'Débito') {
+          selectedPaymentMethod = selectedCardType!;
+        }
+        _rebuildFilteredCards();
+        return;
+      }
+    }
+  }
+
+  void _inferDateAndTime(String rawText) {
+    final normalized = _normalized(rawText);
+    final now = DateTime.now();
+    DateTime? date;
+
+    if (RegExp(r'\\banteontem\\b').hasMatch(normalized)) {
+      date = now.subtract(const Duration(days: 2));
+    } else if (RegExp(r'\\bontem\\b').hasMatch(normalized)) {
+      date = now.subtract(const Duration(days: 1));
+    } else if (RegExp(r'\\bhoje\\b').hasMatch(normalized)) {
+      date = now;
+    } else {
+      final match = RegExp(r'\\b(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?\\b')
+          .firstMatch(normalized);
+      if (match != null) {
+        final day = int.tryParse(match.group(1)!);
+        final month = int.tryParse(match.group(2)!);
+        var year = int.tryParse(match.group(3) ?? '') ?? now.year;
+        if (year < 100) year += 2000;
+        if (day != null && month != null && month >= 1 && month <= 12) {
+          final candidate = DateTime(year, month, day);
+          if (candidate.year == year && candidate.month == month &&
+              candidate.day == day) date = candidate;
+        }
+      }
+    }
+
+    final timeMatch = RegExp(r'\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b')
+        .firstMatch(normalized);
+    if (date != null || timeMatch != null) {
+      final base = date ?? selectedDate;
+      final hour = timeMatch == null
+          ? selectedTime.hour
+          : int.parse(timeMatch.group(1)!);
+      final minute = timeMatch == null
+          ? selectedTime.minute
+          : int.parse(timeMatch.group(2)!);
+      selectedDate = DateTime(base.year, base.month, base.day, hour, minute);
+      selectedTime = TimeOfDay(hour: hour, minute: minute);
+    }
+  }
+
+  void _applyConversationalCorrection() {
+    final raw = _correctionCtrl.text.trim();
+    if (raw.isEmpty) return;
+    final normalized = _normalized(raw);
+    var changed = false;
+
+    if (normalized.contains('credito') || normalized.contains('no cartao')) {
+      if (!isIncomeSelected) {
+        selectedPaymentMethod = 'Crédito';
+        _methodManuallyEdited = true;
+        _rebuildFilteredCards();
+        changed = true;
+      }
+    } else if (normalized.contains('debito')) {
+      if (!isIncomeSelected) {
+        selectedPaymentMethod = 'Débito';
+        _methodManuallyEdited = true;
+        _rebuildFilteredCards();
+        changed = true;
+      }
+    } else if (normalized.contains('pix') || normalized.contains('dinheiro')) {
+      if (!isIncomeSelected) {
+        selectedPaymentMethod = 'Dinheiro/Pix';
+        _methodManuallyEdited = true;
+        _rebuildFilteredCards();
+        changed = true;
+      }
+    }
+
+    for (final card in widget.availableCards()) {
+      final name = card['name']?.toString() ?? '';
+      if (name.isNotEmpty && normalized.contains(_normalized(name))) {
+        selectedCardKey = card['_key']?.toString();
+        selectedCardName = name;
+        selectedCardType = card['type']?.toString();
+        if (selectedCardType == 'Crédito' || selectedCardType == 'Débito') {
+          selectedPaymentMethod = selectedCardType!;
+        }
+        _rebuildFilteredCards();
+        changed = true;
+        break;
+      }
+    }
+
+    for (final category in catOptions) {
+      if (category == '(Sem categoria)') continue;
+      if (normalized.contains(_normalized(category))) {
+        selectedCategory = category;
+        changed = true;
+        break;
+      }
+    }
+
+    final parsedAmount = _parseAmountFromText(normalized);
+    if (parsedAmount != null) {
+      amountCtrl.text = _formatAmount(parsedAmount);
+      _amountManuallyEdited = true;
+      changed = true;
+    }
+
+    if (normalized.contains('receita') || normalized.contains('entrada')) {
+      isIncomeSelected = true;
+      selectedPaymentMethod = incomeMethods.first;
+      selectedCardKey = null;
+      selectedCardName = null;
+      selectedCardType = null;
+      filteredCards = [];
+      changed = true;
+    } else if (normalized.contains('despesa') || normalized.contains('gasto')) {
+      isIncomeSelected = false;
+      changed = true;
+    }
+
+    final descriptionMatch =
+        RegExp(r'(?:descricao|descrição)\\s*[:=]\\s*(.+)', caseSensitive: false)
+            .firstMatch(raw);
+    if (descriptionMatch != null) {
+      titleCtrl.text = descriptionMatch.group(1)!.trim();
+      _descriptionManuallyEdited = true;
+      changed = true;
+    }
+
+    final oldDate = selectedDate;
+    _inferDateAndTime(raw);
+    if (selectedDate != oldDate) changed = true;
+
+    setState(() {
+      _reviewMessage = changed
+          ? 'Prévia atualizada. Confira os dados antes de confirmar.'
+          : 'Não identifiquei uma alteração com segurança. Edite os campos manualmente.';
+      _correctionCtrl.clear();
+    });
+  }
+
+  Widget _reviewStatus(String label, {bool pending = false}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          pending ? Icons.help_outline : Icons.check_circle_outline,
+          size: 14,
+          color: pending ? Colors.orange[800] : Colors.green[700],
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: pending ? Colors.orange[800] : Colors.green[700],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReview() {
+    final amount = double.tryParse(amountCtrl.text.trim().replaceAll(',', '.'));
+    final dateLabel =
+        '${selectedDate.day.toString().padLeft(2, '0')}/'
+        '${selectedDate.month.toString().padLeft(2, '0')}/'
+        '${selectedDate.year}';
+    final timeLabel =
+        '${selectedTime.hour.toString().padLeft(2, '0')}:'
+        '${selectedTime.minute.toString().padLeft(2, '0')}';
+    final missingAmount = amount == null || amount <= 0;
+    final missingDescription = titleCtrl.text.trim().isEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Confira seu lançamento',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text('Nada será salvo até você confirmar.',
+            style: TextStyle(fontSize: 12, color: Colors.grey)),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(isIncomeSelected ? 'RECEITA' : 'DESPESA',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isIncomeSelected ? Colors.green : Colors.red,
+                        )),
+                    Text(
+                      amount == null ? 'Valor pendente' :
+                        'R$ ${amount.toStringAsFixed(2).replaceAll('.', ',')}',
+                      style: const TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const Divider(height: 20),
+                _reviewRow('Descrição', titleCtrl.text,
+                    pending: missingDescription),
+                _reviewRow('Categoria',
+                    isIncomeSelected ? 'Receita' : selectedCategory,
+                    pending: !isIncomeSelected &&
+                        selectedCategory == '(Sem categoria)'),
+                _reviewRow('Pagamento',
+                    selectedPaymentMethod,
+                    pending: !isIncomeSelected &&
+                        (selectedPaymentMethod == 'Crédito' ||
+                         selectedPaymentMethod == 'Débito') &&
+                        selectedCardKey == null),
+                if (!isIncomeSelected && selectedCardName != null)
+                  _reviewRow('Cartão', selectedCardName!),
+                _reviewRow('Data e hora', '$dateLabel às $timeLabel'),
+                if (!isIncomeSelected && selectedPaymentMethod == 'Crédito')
+                  _reviewRow('Parcelas',
+                      '${int.tryParse(installmentCtrl.text) ?? 1}x'),
+              ],
+            ),
+          ),
+        ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 6,
+          children: [
+            _reviewStatus('Identificado'),
+            if (missingAmount) _reviewStatus('Valor pendente', pending: true),
+            if (!isIncomeSelected && selectedCategory == '(Sem categoria)')
+              _reviewStatus('Categoria pendente', pending: true),
+            if (!isIncomeSelected &&
+                (selectedPaymentMethod == 'Crédito' ||
+                 selectedPaymentMethod == 'Débito') &&
+                selectedCardKey == null)
+              _reviewStatus('Cartão não informado', pending: true),
+          ],
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _correctionCtrl,
+          textInputAction: TextInputAction.send,
+          onSubmitted: (_) => _applyConversationalCorrection(),
+          decoration: InputDecoration(
+            labelText: 'Quer corrigir alguma informação?',
+            hintText: 'Ex.: foi no Nubank, ontem às 18:30',
+            suffixIcon: IconButton(
+              tooltip: 'Aplicar correção',
+              icon: const Icon(Icons.send),
+              onPressed: _applyConversationalCorrection,
+            ),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        if (_reviewMessage != null) ...[
+          const SizedBox(height: 6),
+          Text(_reviewMessage!,
+              style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+        ],
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => setState(() => _showReview = false),
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Editar campos'),
+        ),
+        const SizedBox(height: 8),
+        ElevatedButton.icon(
+          onPressed: missingAmount ? null : _saveRecord,
+          icon: const Icon(Icons.check),
+          label: const Text('Confirmar e salvar lançamento'),
+        ),
+      ],
+    );
+  }
+
+  Widget _reviewRow(String label, String value, {bool pending = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 92,
+              child: Text(label,
+                  style: const TextStyle(color: Colors.grey, fontSize: 12))),
+          Expanded(
+            child: Text(value.isEmpty ? 'Não identificado' : value,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: pending ? Colors.orange[800] : null,
+                  fontWeight: pending ? FontWeight.w600 : FontWeight.normal,
+                )),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -960,7 +1302,9 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: SingleChildScrollView(
-        child: Column(
+        child: _showReview && widget.reviewBeforeSave
+            ? _buildReview()
+            : Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (!widget.embedded) ...[
@@ -1349,8 +1693,14 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
                 if (!widget.embedded) const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: _saveRecord,
-                    child: Text(isEditing ? 'Salvar' : 'Criar'),
+                    onPressed: widget.reviewBeforeSave && !isEditing
+                        ? () => setState(() => _showReview = true)
+                        : _saveRecord,
+                    child: Text(
+                      widget.reviewBeforeSave && !isEditing
+                          ? 'Revisar lançamento'
+                          : (isEditing ? 'Salvar' : 'Criar'),
+                    ),
                   ),
                 ),
               ],
