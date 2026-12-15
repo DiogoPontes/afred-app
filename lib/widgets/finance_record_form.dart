@@ -1092,7 +1092,7 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
     }
 
     final hasExplicitAmount = normalized.contains('r\$') ||
-        RegExp(r'\b(valor|custou|ficou|passou para)\b').hasMatch(normalized)
+        RegExp(r'\b(valor|custou|ficou|passou para)\b').hasMatch(normalized);
     final parsedAmount =
         hasExplicitAmount ? _parseAmountFromText(normalized) : null;
     if (parsedAmount != null) {
