@@ -632,58 +632,33 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(
-              'assets/images/jolitec-icon.webp',
-              width: compactBrand ? 38 : 44,
-              height: compactBrand ? 38 : 44,
-              fit: BoxFit.contain,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(13),
+              child: SizedBox(
+                width: compactBrand ? 38 : 46,
+                height: compactBrand ? 38 : 46,
+                child: Image.asset(
+                  'assets/images/alfred_splash.png',
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0, -0.85),
+                ),
+              ),
             ),
-            if (compactBrand) ...[
-              const SizedBox(width: 7),
-              Text(
-                _dateLabel,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ] else ...[
-              const SizedBox(width: 9),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RichText(
-                    text: const TextSpan(
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Inter',
-                      ),
-                      children: [
-                        TextSpan(
-                          text: 'Joli',
-                          style: TextStyle(color: Color(0xFFE6F0F6)),
-                        ),
-                        TextSpan(
-                          text: 'Tec',
-                          style: TextStyle(color: Color(0xFF30A4E2)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Text(
-                    'DIGITAL PRODUCTS & TECHNOLOGY',
-                    style: TextStyle(
-                      fontSize: 7,
-                      letterSpacing: 1.0,
-                      color: Color(0xFF9AA4B2),
-                    ),
-                  ),
-                  Text(
-                    _dateLabel,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ],
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Alfred', style: TextStyle(
+                  color: Color(0xFF1C3152), fontSize: 19,
+                  fontWeight: FontWeight.w800, letterSpacing: -0.4)),
+                if (!compactBrand)
+                  const Text('SEU ORGANIZADOR PESSOAL', style: TextStyle(
+                    color: Color(0xFF8290A5), fontSize: 7,
+                    letterSpacing: 0.9, fontWeight: FontWeight.w600)),
+                Text(_dateLabel, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
           ],
         ),
         actions: [
@@ -836,12 +811,63 @@ class _HomeScreenState extends State<HomeScreen> {
            return Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '${items.length} ${items.length == 1 ? 'registro' : 'registros'} neste dia',
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFEAF2FF), Color(0xFFF5F8FD)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFDCE7F7)),
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: SizedBox(
+                            width: 58,
+                            height: 58,
+                            child: Image.asset(
+                              'assets/images/alfred_splash.png',
+                              fit: BoxFit.cover,
+                              alignment: const Alignment(0, -0.82),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Olá, ${_userName.split(' ').first}!',
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xFF203858),
+                                  fontSize: 17, fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${items.length} ${items.length == 1 ? 'registro' : 'registros'} neste dia. Vamos organizar tudo?',
+                                maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xFF62748D),
+                                  fontSize: 11, height: 1.35)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('by', style: TextStyle(color: Color(0xFF91A0B4),
+                              fontSize: 8, fontStyle: FontStyle.italic)),
+                            Text('JoliTec', style: TextStyle(color: Color(0xFF3978B9),
+                              fontSize: 11, fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
