@@ -105,8 +105,22 @@ class _LoginScreenState extends State<LoginScreen> {
     mainAxisSize: MainAxisSize.min,
     children: [
       SizedBox(
+        width: compact ? double.infinity : null,
         height: compact ? 270 : 490,
-        child: Image.asset('assets/images/alfred_splash.png', fit: BoxFit.contain, alignment: Alignment.center),
+        child: compact
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Image.asset(
+                  'assets/images/alfred_splash.png',
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0, -0.8),
+                ),
+              )
+            : Image.asset(
+                'assets/images/alfred_splash.png',
+                fit: BoxFit.contain,
+                alignment: Alignment.center,
+              ),
       ),
       const SizedBox(height: 4),
       const Text('Sua vida organizada. Suas decisões mais inteligentes.',
