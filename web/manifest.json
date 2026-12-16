@@ -1,18 +1,18 @@
 {
-  "name": "Alfred | JoliTec",
+  "name": "Alfred",
   "short_name": "Alfred",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#0B1320",
   "theme_color": "#0B1320",
-  "description": "Alfred, produtividade e organização pessoal por JoliTec.",
+  "description": "Alfred, seu organizador pessoal.",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "icons/jolitec-icon.webp",
-      "sizes": "128x128",
-      "type": "image/webp"
+      "src": "icons/alfred-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }
