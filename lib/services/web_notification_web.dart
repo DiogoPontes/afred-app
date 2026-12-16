@@ -26,7 +26,7 @@ class WebNotificationBridge {
   /// Solicita permissão. Deve ser chamada diretamente por uma ação do usuário.
   static Future<String> requestPermission() async {
     try {
-      return await web.Notification.requestPermission().toDart;
+      return (await web.Notification.requestPermission().toDart).toDart;
     } catch (_) {
       // Alguns navegadores exigem contexto seguro e interação do usuário.
       return 'unsupported';
