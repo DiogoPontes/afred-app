@@ -7,7 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import 'web_notification_stub.dart'
-    if (dart.library.html) 'web_notification_web.dart';
+    if (dart.library.js_interop) 'web_notification_web.dart';
 
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
