@@ -88,25 +88,46 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: 24),
 
-                  const Text(
-                    'A L F R E D',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 5,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/images/jolitec-icon.webp',
+                        width: 38,
+                        height: 38,
+                        fit: BoxFit.contain,
+                      ),
+                      const SizedBox(width: 8),
+                      RichText(
+                        text: const TextSpan(
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: 'Joli',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                            TextSpan(
+                              text: 'Tec',
+                              style: TextStyle(color: Color(0xFF30A4E2)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
 
                   const SizedBox(height: 12),
 
                   Text(
-                    'Seu organizador pessoal',
+                    'ALFRED  •  SEU ORGANIZADOR PESSOAL',
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.48),
-                      fontSize: 13,
+                      fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      letterSpacing: 1.6,
+                      letterSpacing: 1.1,
                     ),
                   ),
 
