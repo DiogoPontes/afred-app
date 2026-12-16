@@ -1,59 +1,43 @@
-import 'dart:html' as html;
-import 'dart:js_util' as js_util;
+import 'dart:js_interop';
+
+import 'package:web/web.dart' as web;
 
 /// Ponte para a API de notificações do navegador.
 /// Só é carregada na compilação Web.
 class WebNotificationBridge {
-  /// A API Notification não existe em todos os navegadores/contextos.
-  /// No iOS, por exemplo, o suporte depende da versão e do modo de instalação.
-  static Object? get _notificationApi =>
-      js_util.getProperty<Object?>(html.window, 'Notification');
-
-  static bool get supported => _notificationApi != null;
+  /// A API Notification pode não estar disponível em todos os navegadores.
+  static bool get supported {
+    try {
+      web.Notification.permission;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static String get permission {
-    final api = _notificationApi;
-    if (api == null) return 'unsupported';
-
     try {
-      final value = js_util.getProperty<Object?>(api, 'permission');
-      return value?.toString() ?? 'default';
+      return web.Notification.permission;
     } catch (_) {
       return 'unsupported';
     }
   }
 
+  /// Solicita permissão. Deve ser chamada diretamente por uma ação do usuário.
   static Future<String> requestPermission() async {
-    final api = _notificationApi;
-    if (api == null) return 'unsupported';
-
     try {
-      final result = js_util.callMethod<Object>(
-        api,
-        'requestPermission',
-        const [],
-      );
-      final permission = await js_util.promiseToFuture<Object>(result);
-      return permission.toString();
+      return await web.Notification.requestPermission().toDart;
     } catch (_) {
-      // Alguns navegadores só permitem solicitar permissão em contextos
-      // específicos ou diretamente após uma interação do usuário.
+      // Alguns navegadores exigem contexto seguro e interação do usuário.
       return 'unsupported';
     }
   }
 
   static void show(String title, String body) {
-    final api = _notificationApi;
-    if (api == null || permission != 'granted') return;
+    if (permission != 'granted') return;
 
     try {
-      js_util.callConstructor<Object?>(
-        api,
-        [
-          title,
-          js_util.jsify({'body': body}),
-        ],
-      );
+      web.Notification(title, web.NotificationOptions(body: body));
     } catch (_) {
       // Uma falha da API do navegador não pode interromper o Alfred.
     }
