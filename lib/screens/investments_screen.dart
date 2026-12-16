@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:html' as html;
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'investments/investment_allocation.dart';
@@ -55,10 +55,13 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     });
 
     try {
-      final response = await html.HttpRequest.getString(
-        'https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL',
+      final response = await http.get(
+        Uri.parse('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL'),
       ).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(response) as Map<String, dynamic>;
+      if (response.statusCode != 200) {
+        throw const FormatException('Falha ao consultar as cotações');
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
       final usd = data['USDBRL'] as Map<String, dynamic>?;
       final eur = data['EURBRL'] as Map<String, dynamic>?;
       final usdValue = double.tryParse('${usd?['bid'] ?? ''}');
