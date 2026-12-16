@@ -839,7 +839,7 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
       ' ',
     );
     cleaned = cleaned.replaceAll(
-      RegExp(r'\b(?:às?|as)\s+\d{1,2}:\d{2}\b', caseSensitive: false),
+      RegExp(r'(?:às?|as)\s+\d{1,2}:\d{2}\b', caseSensitive: false),
       ' ',
     );
     cleaned = cleaned.replaceAll(
@@ -946,7 +946,7 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
 
     _inferCategory(rawText);
     _inferCard(rawText);
-    _inferDateAndTime(rawText);
+    _inferDateAndTime(rawText, resetMissing: true);
   }
 
   String _normalized(String value) => _stripAccents(value).toLowerCase();
@@ -984,7 +984,7 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
     }
   }
 
-  void _inferDateAndTime(String rawText) {
+  void _inferDateAndTime(String rawText, {bool resetMissing = false}) {
     final normalized = _normalized(rawText);
     final now = DateTime.now();
     DateTime? date;
@@ -1013,15 +1013,26 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
 
     final timeMatch = RegExp(r'\b([01]?\d|2[0-3]):([0-5]\d)\b')
         .firstMatch(normalized);
-    if (date != null || timeMatch != null) {
-      final base = date ?? selectedDate;
-      final hour = timeMatch == null
-          ? selectedTime.hour
-          : int.parse(timeMatch.group(1)!);
-      final minute = timeMatch == null
-          ? selectedTime.minute
-          : int.parse(timeMatch.group(2)!);
-      selectedDate = DateTime(base.year, base.month, base.day, hour, minute);
+
+    // Ao interpretar um novo texto, não reaproveita data/horário do
+    // lançamento anterior quando o usuário não informou esses dados.
+    final baseDate = date ??
+        (resetMissing ? now : selectedDate);
+    final hour = timeMatch == null
+        ? (resetMissing ? now.hour : selectedTime.hour)
+        : int.parse(timeMatch.group(1)!);
+    final minute = timeMatch == null
+        ? (resetMissing ? now.minute : selectedTime.minute)
+        : int.parse(timeMatch.group(2)!);
+
+    if (date != null || timeMatch != null || resetMissing) {
+      selectedDate = DateTime(
+        baseDate.year,
+        baseDate.month,
+        baseDate.day,
+        hour,
+        minute,
+      );
       selectedTime = TimeOfDay(hour: hour, minute: minute);
     }
   }
