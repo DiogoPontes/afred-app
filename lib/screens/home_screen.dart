@@ -626,15 +626,57 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final compactBrand = MediaQuery.of(context).size.width < 520;
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('ALFRED',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            Text(_dateLabel, style: Theme.of(context).textTheme.bodySmall),
+            Image.asset(
+              'assets/images/jolitec-icon.webp',
+              width: compactBrand ? 38 : 44,
+              height: compactBrand ? 38 : 44,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 9),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RichText(
+                  text: const TextSpan(
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Inter',
+                    ),
+                    children: [
+                      TextSpan(
+                        text: 'Joli',
+                        style: TextStyle(color: Color(0xFFE6F0F6)),
+                      ),
+                      TextSpan(
+                        text: 'Tec',
+                        style: TextStyle(color: Color(0xFF30A4E2)),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!compactBrand)
+                  const Text(
+                    'DIGITAL PRODUCTS & TECHNOLOGY',
+                    style: TextStyle(
+                      fontSize: 7,
+                      letterSpacing: 1.0,
+                      color: Color(0xFF9AA4B2),
+                    ),
+                  ),
+                Text(
+                  _dateLabel,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
           ],
         ),
         actions: [
