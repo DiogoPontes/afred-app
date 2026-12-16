@@ -1,4 +1,3 @@
-import 'dart:html' as html;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,13 +15,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _signInWithGoogle() async {
     setState(() => _loading = true);
     try {
-      final browserHref = html.window.location.href;
-      final browserOrigin = html.window.location.origin;
-      final dartBase = Uri.base.toString();
       final redirectTarget = Uri.base.origin;
-      debugPrint('[ALFRED OAUTH DIAGNOSTIC] browserHref=$browserHref');
-      debugPrint('[ALFRED OAUTH DIAGNOSTIC] browserOrigin=$browserOrigin');
-      debugPrint('[ALFRED OAUTH DIAGNOSTIC] dartUriBase=$dartBase');
       debugPrint('[ALFRED OAUTH DIAGNOSTIC] redirectTo=$redirectTarget');
       await SupabaseService.client.auth.signInWithOAuth(
         OAuthProvider.google,
