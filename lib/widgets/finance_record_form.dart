@@ -816,80 +816,63 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
 
   String? _extractDescription(String raw) {
     const verbs = {
-      'gastei',
-      'gasto',
-      'paguei',
-      'pago',
-      'comprei',
-      'compra',
-      'compras',
-      'custou',
-      'custa',
-      'recebi',
-      'recebido',
-      'ganhei',
-      'ganho',
-      'entrou',
-      'vendi',
-      'venda',
+      'gastei', 'gasto', 'paguei', 'pago', 'comprei', 'compra', 'compras',
+      'custou', 'custa', 'recebi', 'recebido', 'ganhei', 'ganho', 'entrou',
+      'vendi', 'venda', 'depositei', 'depositado',
     };
-
     const currency = {'reais', 'real', 'r\$', 'rs'};
-
     const methodWords = {
-      'credito',
-      'debito',
-      'pix',
-      'dinheiro',
-      'especie',
-      'transferencia',
-      'cartao',
-      'ted',
-      'doc',
+      'credito', 'debito', 'pix', 'dinheiro', 'especie', 'transferencia',
+      'cartao', 'ted', 'doc',
     };
-
     const connectors = {
-      'na',
-      'no',
-      'nas',
-      'nos',
-      'em',
-      'por',
-      'com',
-      'do',
-      'da',
-      'dos',
-      'das',
-      'de',
-      'para',
-      'pra',
-      'um',
-      'uma',
-      'ao',
-      'a',
-      'o',
-      'as',
-      'os',
+      'na', 'no', 'nas', 'nos', 'em', 'por', 'com', 'do', 'da', 'dos',
+      'das', 'de', 'para', 'pra', 'um', 'uma', 'ao', 'a', 'o', 'as', 'os',
       'e',
     };
+
+    var cleaned = raw.trim();
+
+    // Datas e horários pertencem aos campos próprios do lançamento.
+    cleaned = cleaned.replaceAll(
+      RegExp(r'\b(?:hoje|ontem|anteontem)\b', caseSensitive: false),
+      ' ',
+    );
+    cleaned = cleaned.replaceAll(
+      RegExp(r'\b(?:às?|as)\s+\d{1,2}:\d{2}\b', caseSensitive: false),
+      ' ',
+    );
+    cleaned = cleaned.replaceAll(
+      RegExp(r'\b(?:em\s+)?\d{1,2}/\d{1,2}(?:/\d{2,4})?\b'),
+      ' ',
+    );
+
+    // Remove nomes de cartões cadastrados para não duplicá-los na descrição.
+    for (final card in widget.availableCards()) {
+      final name = card['name']?.toString().trim() ?? '';
+      if (name.isNotEmpty) {
+        cleaned = cleaned.replaceAll(
+          RegExp(RegExp.escape(name), caseSensitive: false),
+          ' ',
+        );
+      }
+    }
 
     final numberRegex = RegExp(
       r'^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$|^\d+,\d{1,2}$|^\d+\.\d{2}$|^\d+$',
     );
-
-    final tokens = raw.trim().split(RegExp(r'\s+'));
+    final tokens = cleaned.split(RegExp(r'\s+'));
     final kept = <String>[];
 
     for (final token in tokens) {
       final norm = _stripAccents(token.toLowerCase());
-
-      if (verbs.contains(norm) ||
+      if (token.trim().isEmpty ||
+          verbs.contains(norm) ||
           currency.contains(norm) ||
           methodWords.contains(norm) ||
           numberRegex.hasMatch(norm)) {
         continue;
       }
-
       kept.add(token);
     }
 
@@ -897,17 +880,22 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
         connectors.contains(_stripAccents(kept.first.toLowerCase()))) {
       kept.removeAt(0);
     }
-
     while (kept.isNotEmpty &&
         connectors.contains(_stripAccents(kept.last.toLowerCase()))) {
       kept.removeLast();
     }
 
-    if (kept.isEmpty) return null;
-
-    final result = kept.join(' ').trim();
-
-    if (result.isEmpty) return null;
+    final result = kept.join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (result.isEmpty) {
+      final normalized = _stripAccents(raw);
+      if (normalized.contains('paguei') || normalized.contains('pago')) {
+        return 'Pagamento';
+      }
+      if (normalized.contains('comprei') || normalized.contains('compra')) {
+        return 'Compra';
+      }
+      return null;
+    }
 
     return result[0].toUpperCase() + result.substring(1);
   }
@@ -1114,13 +1102,18 @@ class _FinanceRecordFormState extends State<FinanceRecordForm> {
       changed = true;
     }
 
-    final descriptionMatch =
-        RegExp(r'(?:descricao|descrição)\s*[:=]\s*(.+)', caseSensitive: false)
-            .firstMatch(raw);
+    final descriptionMatch = RegExp(
+      r'(?:altere\s+)?(?:a\s+)?descri[cç][aã]o\s+(?:para|como|[:=])\s*(.+?)(?=\s+e\s+(?:a\s+)?categoria\b|[,;.]|$)',
+      caseSensitive: false,
+    ).firstMatch(raw);
     if (descriptionMatch != null) {
-      titleCtrl.text = descriptionMatch.group(1)!.trim();
-      _descriptionManuallyEdited = true;
-      changed = true;
+      final correctedDescription = descriptionMatch.group(1)!.trim();
+      if (correctedDescription.isNotEmpty &&
+          correctedDescription != titleCtrl.text.trim()) {
+        titleCtrl.text = correctedDescription;
+        _descriptionManuallyEdited = true;
+        changed = true;
+      }
     }
 
     final oldDate = selectedDate;
