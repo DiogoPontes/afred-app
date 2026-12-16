@@ -650,11 +650,11 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text('Alfred', style: TextStyle(
-                  color: Color(0xFF1C3152), fontSize: 19,
+                  color: Color(0xFFE6F0F6), fontSize: 19,
                   fontWeight: FontWeight.w800, letterSpacing: -0.4)),
                 if (!compactBrand)
                   const Text('SEU ORGANIZADOR PESSOAL', style: TextStyle(
-                    color: Color(0xFF8290A5), fontSize: 7,
+                    color: Color(0xFF9AA4B2), fontSize: 7,
                     letterSpacing: 0.9, fontWeight: FontWeight.w600)),
                 Text(_dateLabel, style: Theme.of(context).textTheme.bodySmall),
               ],
