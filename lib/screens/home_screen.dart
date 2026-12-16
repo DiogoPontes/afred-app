@@ -638,31 +638,37 @@ class _HomeScreenState extends State<HomeScreen> {
               height: compactBrand ? 38 : 44,
               fit: BoxFit.contain,
             ),
-            const SizedBox(width: 9),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RichText(
-                  text: const TextSpan(
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'Inter',
+            if (compactBrand) ...[
+              const SizedBox(width: 7),
+              Text(
+                _dateLabel,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ] else ...[
+              const SizedBox(width: 9),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RichText(
+                    text: const TextSpan(
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Inter',
+                      ),
+                      children: [
+                        TextSpan(
+                          text: 'Joli',
+                          style: TextStyle(color: Color(0xFFE6F0F6)),
+                        ),
+                        TextSpan(
+                          text: 'Tec',
+                          style: TextStyle(color: Color(0xFF30A4E2)),
+                        ),
+                      ],
                     ),
-                    children: [
-                      TextSpan(
-                        text: 'Joli',
-                        style: TextStyle(color: Color(0xFFE6F0F6)),
-                      ),
-                      TextSpan(
-                        text: 'Tec',
-                        style: TextStyle(color: Color(0xFF30A4E2)),
-                      ),
-                    ],
                   ),
-                ),
-                if (!compactBrand)
                   const Text(
                     'DIGITAL PRODUCTS & TECHNOLOGY',
                     style: TextStyle(
@@ -671,12 +677,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Color(0xFF9AA4B2),
                     ),
                   ),
-                Text(
-                  _dateLabel,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
+                  Text(
+                    _dateLabel,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
         actions: [
