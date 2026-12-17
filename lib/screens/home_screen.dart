@@ -9,6 +9,7 @@ import 'detect_rules_screen.dart';
 import 'modules_screen.dart';
 import 'module_records_screen.dart';
 import '../widgets/alfred_fab.dart';
+import '../widgets/alfred_brand_header.dart';
 import '../services/backup_service.dart';
 import '../services/day_records.dart';
 import '../services/supabase_service.dart';
@@ -629,53 +630,38 @@ class _HomeScreenState extends State<HomeScreen> {
     final compactBrand = MediaQuery.of(context).size.width < 520;
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(13),
-              child: SizedBox(
-                width: compactBrand ? 38 : 46,
-                height: compactBrand ? 38 : 46,
-                child: Image.asset(
-                  'assets/images/alfred_splash.png',
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, -0.85),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Alfred', style: TextStyle(
-                  color: Color(0xFFE6F0F6), fontSize: 19,
-                  fontWeight: FontWeight.w800, letterSpacing: -0.4)),
-                if (!compactBrand)
-                  const Text('SEU ORGANIZADOR PESSOAL', style: TextStyle(
-                    color: Color(0xFF9AA4B2), fontSize: 7,
-                    letterSpacing: 0.9, fontWeight: FontWeight.w600)),
-                Text(_dateLabel, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ],
-        ),
+        toolbarHeight: 72,
+        titleSpacing: 8,
+        title: AlfredBrandHeader(contextLabel: _dateLabel),
         actions: [
           IconButton(
-              icon: const Icon(Icons.chevron_left),
-              onPressed: () => _changeDay(-1)),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            icon: const Icon(Icons.chevron_left, size: 20),
+            onPressed: () => _changeDay(-1),
+          ),
           IconButton(
-              icon: const Icon(Icons.chevron_right),
-              onPressed: () => _changeDay(1)),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            icon: const Icon(Icons.chevron_right, size: 20),
+            onPressed: () => _changeDay(1),
+          ),
           if (kIsWeb)
             IconButton(
               tooltip: 'Ativar notificações do navegador',
-              icon: const Icon(Icons.notifications_active_outlined),
+              icon: const Icon(Icons.notifications_active_outlined, size: 20),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               onPressed: _enableWebNotifications,
             ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
+            icon: const Icon(Icons.more_vert, size: 20),
+            iconSize: 20,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             onSelected: (val) async {
               switch (val) {
                 case 'modules':
