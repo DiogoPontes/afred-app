@@ -13,6 +13,7 @@ import 'screens/login_screen.dart';
 import 'services/notification_service.dart';
 import 'services/supabase_service.dart';
 import 'services/data_sync_service.dart';
+import 'widgets/alfred_brand_header.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -159,6 +160,16 @@ class AlfredApp extends StatelessWidget {
       ],
       locale: const Locale('pt', 'BR'),
       theme: alfredTheme,
+      builder: (context, child) => SafeArea(
+        top: true,
+        bottom: false,
+        child: Column(
+          children: [
+            const AlfredBrandHeader(),
+            Expanded(child: child ?? const SizedBox.expand()),
+          ],
+        ),
+      ),
       home: const AuthGate(),
     );
   }
