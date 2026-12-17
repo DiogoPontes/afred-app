@@ -795,56 +795,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
            return Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFEAF2FF), Color(0xFFF5F8FD)],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFDCE7F7)),
-                    ),
-                    child: Row(
-                      children: [
-                        const AlfredRobotHeadIcon(size: 58),
-                        const SizedBox(width: 13),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Olá, ${_userName.split(' ').first}!',
-                                maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Color(0xFF203858),
-                                  fontSize: 17, fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 3),
-                              Text(
-                                '${items.length} ${items.length == 1 ? 'registro' : 'registros'} neste dia. Vamos organizar tudo?',
-                                maxLines: 2, overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Color(0xFF62748D),
-                                  fontSize: 11, height: 1.35)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('by', style: TextStyle(color: Color(0xFF91A0B4),
-                              fontSize: 8, fontStyle: FontStyle.italic)),
-                            Text('JoliTec', style: TextStyle(color: Color(0xFF3978B9),
-                              fontSize: 11, fontWeight: FontWeight.w800)),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
                 Expanded(
                   child: Center(
                     child: ConstrainedBox(
