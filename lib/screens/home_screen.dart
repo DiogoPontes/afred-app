@@ -9,6 +9,7 @@ import 'detect_rules_screen.dart';
 import 'modules_screen.dart';
 import 'module_records_screen.dart';
 import '../widgets/alfred_fab.dart';
+import '../widgets/alfred_brand_header.dart';
 import '../services/backup_service.dart';
 import '../services/day_records.dart';
 import '../services/supabase_service.dart';
@@ -810,18 +811,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Row(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: SizedBox(
-                            width: 58,
-                            height: 58,
-                            child: Image.asset(
-                              'assets/images/alfred_splash.png',
-                              fit: BoxFit.cover,
-                              alignment: const Alignment(0, -0.82),
-                            ),
-                          ),
-                        ),
+                        const AlfredRobotHeadIcon(size: 58),
                         const SizedBox(width: 13),
                         Expanded(
                           child: Column(
