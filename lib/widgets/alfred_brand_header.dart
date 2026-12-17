@@ -113,98 +113,21 @@ class AlfredRobotHeadIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        size: Size.square(size),
-        painter: _AlfredRobotHeadPainter(),
-      );
-}
-
-class _AlfredRobotHeadPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final center = Offset(w / 2, h * 0.56);
-
-    final glow = Paint()
-      ..color = const Color(0xFF168BFF).withOpacity(0.22)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
-    canvas.drawCircle(center, w * 0.48, glow);
-
-    final earPaint = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0xFF263E5D), Color(0xFF071326)],
-      ).createShader(Rect.fromLTWH(0, h * .42, w, h * .4));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * .02, h * .43, w * .22, h * .34),
-        Radius.circular(w * .09),
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.28),
+      child: Image.asset(
+        'assets/images/alfred_splash.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        alignment: const Alignment(0, -0.72),
+        errorBuilder: (context, error, stackTrace) => SizedBox(
+          width: size,
+          height: size,
+          child: const Icon(Icons.smart_toy_rounded, color: Color(0xFF29A9F5)),
+        ),
       ),
-      earPaint,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * .76, h * .43, w * .22, h * .34),
-        Radius.circular(w * .09),
-      ),
-      earPaint,
-    );
-
-    final shell = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFFFFFFF), Color(0xFFB8C7D9), Color(0xFF71849B)],
-      ).createShader(Rect.fromLTWH(w * .12, h * .16, w * .76, h * .78));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * .12, h * .20, w * .76, h * .72),
-        Radius.circular(w * .22),
-      ),
-      shell,
-    );
-
-    final visor = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFF152D4A), Color(0xFF020B19)],
-      ).createShader(Rect.fromLTWH(w * .20, h * .34, w * .60, h * .47));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * .20, h * .34, w * .60, h * .47),
-        Radius.circular(w * .15),
-      ),
-      visor,
-    );
-
-    final eye = Paint()
-      ..color = const Color(0xFF29E4FF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * .055
-      ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
-    final leftEye = Path()
-      ..moveTo(w * .32, h * .61)
-      ..quadraticBezierTo(w * .40, h * .48, w * .47, h * .61);
-    final rightEye = Path()
-      ..moveTo(w * .53, h * .61)
-      ..quadraticBezierTo(w * .60, h * .48, w * .68, h * .61);
-    canvas.drawPath(leftEye, eye);
-    canvas.drawPath(rightEye, eye);
-
-    final antenna = Paint()
-      ..color = const Color(0xFF90A9C5)
-      ..strokeWidth = w * .045
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * .5, h * .20), Offset(w * .5, h * .08), antenna);
-    final bulb = Paint()
-      ..shader = const RadialGradient(
-        colors: [Color(0xFFB8F8FF), Color(0xFF16B9F5), Color(0xFF1264C6)],
-      ).createShader(Rect.fromCircle(center: Offset(w * .5, h * .065), radius: w * .07));
-    canvas.drawCircle(Offset(w * .5, h * .065), w * .07, bulb);
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
