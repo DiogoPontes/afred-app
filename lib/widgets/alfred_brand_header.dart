@@ -1,149 +1,198 @@
 import 'package:flutter/material.dart';
 
-/// Cabeçalho institucional compartilhado do Alfred.
-/// Alfred permanece como marca principal; JoliTec aparece como assinatura.
+/// Barra institucional persistente do Alfred e da JoliTec.
 class AlfredBrandHeader extends StatelessWidget {
-  const AlfredBrandHeader({super.key, this.contextLabel});
-
-  final String? contextLabel;
+  const AlfredBrandHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.of(context).size.width < 520;
 
-    return SizedBox(
-      height: 58,
+    return Container(
+      height: compact ? 58 : 68,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 22),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF101D33), Color(0xFF071326)],
+        ),
+        border: Border(
+          bottom: BorderSide(color: Color(0xFF203D60), width: 1),
+        ),
+      ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: compact ? 40 : 52,
-              height: compact ? 40 : 52,
-              child: Image.asset(
-                'assets/images/alfred_splash.png',
-                fit: BoxFit.cover,
-                alignment: const Alignment(0, -0.92),
-              ),
-            ),
+          CustomPaint(
+            size: Size.square(compact ? 42 : 50),
+            painter: _AlfredRobotHeadPainter(),
           ),
-          SizedBox(width: compact ? 6 : 10),
-          Flexible(
-            flex: 3,
+          SizedBox(width: compact ? 8 : 12),
+          const Expanded(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Alfred',
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: const Color(0xFFF1F5FB),
-                    fontSize: compact ? 17 : 20,
+                    color: Color(0xFFF1F5FB),
+                    fontSize: 20,
                     height: 1.05,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -0.45,
+                    letterSpacing: -0.5,
                   ),
                 ),
-                if (!compact)
-                  const Text(
-                    'SEU ORGANIZADOR PESSOAL',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Color(0xFFAAB7CA),
-                      fontSize: 7,
-                      letterSpacing: 0.8,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                if (contextLabel != null)
-                  Text(
-                    contextLabel!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: const Color(0xFF9AAAC0),
-                      fontSize: compact ? 9 : 10,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          SizedBox(width: compact ? 7 : 14),
-          Container(
-            width: 1,
-            height: compact ? 30 : 40,
-            color: const Color(0xFF29415F),
-          ),
-          SizedBox(width: compact ? 7 : 14),
-          Image.asset(
-            'assets/images/jolitec-icon.webp',
-            width: compact ? 30 : 40,
-            height: compact ? 30 : 40,
-            fit: BoxFit.contain,
-          ),
-          SizedBox(width: compact ? 4 : 8),
-          Flexible(
-            flex: 2,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                RichText(
+                Text(
+                  'SEU ORGANIZADOR PESSOAL',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  text: TextSpan(
-                    style: TextStyle(
-                      fontSize: compact ? 14 : 18,
-                      height: 1,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                    children: const [
-                      TextSpan(
-                        text: 'Joli',
-                        style: TextStyle(color: Color(0xFFF2F4F8)),
-                      ),
-                      TextSpan(
-                        text: 'Tec',
-                        style: TextStyle(color: Color(0xFF29A9F5)),
-                      ),
-                    ],
+                  style: TextStyle(
+                    color: Color(0xFFAAB7CA),
+                    fontSize: 7,
+                    letterSpacing: 0.75,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (!compact) ...[
-                  const SizedBox(height: 3),
-                  const Text(
-                    'DIGITAL PRODUCTS &',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Color(0xFFB6C1D0),
-                      fontSize: 6,
-                      letterSpacing: 0.45,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Text(
-                    'TECHNOLOGY',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Color(0xFFB6C1D0),
-                      fontSize: 6,
-                      letterSpacing: 0.65,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
               ],
             ),
+          ),
+          SizedBox(width: compact ? 8 : 18),
+          Container(width: 1, height: compact ? 32 : 42, color: Color(0xFF29415F)),
+          SizedBox(width: compact ? 8 : 16),
+          Image.asset(
+            'assets/images/jolitec-icon.webp',
+            width: compact ? 29 : 38,
+            height: compact ? 29 : 38,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(width: 6),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RichText(
+                maxLines: 1,
+                text: const TextSpan(
+                  style: TextStyle(
+                    fontSize: 17,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                  children: [
+                    TextSpan(text: 'Joli', style: TextStyle(color: Color(0xFFF2F4F8))),
+                    TextSpan(text: 'Tec', style: TextStyle(color: Color(0xFF29A9F5))),
+                  ],
+                ),
+              ),
+              if (!compact) ...[
+                const SizedBox(height: 3),
+                const Text(
+                  'DIGITAL PRODUCTS &',
+                  style: TextStyle(color: Color(0xFFB6C1D0), fontSize: 6, letterSpacing: 0.4),
+                ),
+                const Text(
+                  'TECHNOLOGY',
+                  style: TextStyle(color: Color(0xFFB6C1D0), fontSize: 6, letterSpacing: 0.6),
+                ),
+              ],
+            ],
           ),
         ],
       ),
     );
   }
+}
+
+class _AlfredRobotHeadPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final center = Offset(w / 2, h * 0.56);
+
+    final glow = Paint()
+      ..color = const Color(0xFF168BFF).withOpacity(0.22)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+    canvas.drawCircle(center, w * 0.48, glow);
+
+    final earPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF263E5D), Color(0xFF071326)],
+      ).createShader(Rect.fromLTWH(0, h * .42, w, h * .4));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * .02, h * .43, w * .22, h * .34),
+        Radius.circular(w * .09),
+      ),
+      earPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * .76, h * .43, w * .22, h * .34),
+        Radius.circular(w * .09),
+      ),
+      earPaint,
+    );
+
+    final shell = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFFFFF), Color(0xFFB8C7D9), Color(0xFF71849B)],
+      ).createShader(Rect.fromLTWH(w * .12, h * .16, w * .76, h * .78));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * .12, h * .20, w * .76, h * .72),
+        Radius.circular(w * .22),
+      ),
+      shell,
+    );
+
+    final visor = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF152D4A), Color(0xFF020B19)],
+      ).createShader(Rect.fromLTWH(w * .20, h * .34, w * .60, h * .47));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * .20, h * .34, w * .60, h * .47),
+        Radius.circular(w * .15),
+      ),
+      visor,
+    );
+
+    final eye = Paint()
+      ..color = const Color(0xFF29E4FF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .055
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
+    final leftEye = Path()
+      ..moveTo(w * .32, h * .61)
+      ..quadraticBezierTo(w * .40, h * .48, w * .47, h * .61);
+    final rightEye = Path()
+      ..moveTo(w * .53, h * .61)
+      ..quadraticBezierTo(w * .60, h * .48, w * .68, h * .61);
+    canvas.drawPath(leftEye, eye);
+    canvas.drawPath(rightEye, eye);
+
+    final antenna = Paint()
+      ..color = const Color(0xFF90A9C5)
+      ..strokeWidth = w * .045
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(w * .5, h * .20), Offset(w * .5, h * .08), antenna);
+    final bulb = Paint()
+      ..shader = const RadialGradient(
+        colors: [Color(0xFFB8F8FF), Color(0xFF16B9F5), Color(0xFF1264C6)],
+      ).createShader(Rect.fromCircle(center: Offset(w * .5, h * .065), radius: w * .07));
+    canvas.drawCircle(Offset(w * .5, h * .065), w * .07, bulb);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
