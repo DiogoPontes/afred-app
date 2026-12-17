@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../widgets/alfred_brand_header.dart';
+
 import 'investments/investment_allocation.dart';
 import 'investments/investment_empty_state.dart';
 import 'investments/investment_list.dart';
@@ -1285,16 +1287,9 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Investimentos'),
-            Text(
-              'Visão geral da sua carteira',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
-            ),
-          ],
-        ),
+        toolbarHeight: 72,
+        titleSpacing: 8,
+        title: const AlfredBrandHeader(contextLabel: 'Investimentos'),
         actions: [
           IconButton(
             tooltip: _hideValues ? 'Mostrar valores' : 'Ocultar valores',
