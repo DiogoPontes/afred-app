@@ -627,7 +627,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final compactBrand = MediaQuery.of(context).size.width < 520;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
