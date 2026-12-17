@@ -39,6 +39,7 @@ class AlfredBrandHeader extends StatelessWidget {
                     height: 1.05,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
+                    decoration: TextDecoration.none,
                   ),
                 ),
                 Text(
@@ -50,6 +51,7 @@ class AlfredBrandHeader extends StatelessWidget {
                     fontSize: 7,
                     letterSpacing: 0.75,
                     fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.none,
                   ),
                 ),
               ],
@@ -78,10 +80,11 @@ class AlfredBrandHeader extends StatelessWidget {
                     height: 1,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
+                    decoration: TextDecoration.none,
                   ),
                   children: [
-                    TextSpan(text: 'Joli', style: TextStyle(color: Color(0xFFF2F4F8))),
-                    TextSpan(text: 'Tec', style: TextStyle(color: Color(0xFF29A9F5))),
+                    TextSpan(text: 'Joli', style: TextStyle(color: Color(0xFFF2F4F8), decoration: TextDecoration.none)),
+                    TextSpan(text: 'Tec', style: TextStyle(color: Color(0xFF29A9F5), decoration: TextDecoration.none)),
                   ],
                 ),
               ),
@@ -89,11 +92,11 @@ class AlfredBrandHeader extends StatelessWidget {
                 const SizedBox(height: 3),
                 const Text(
                   'DIGITAL PRODUCTS &',
-                  style: TextStyle(color: Color(0xFFB6C1D0), fontSize: 6, letterSpacing: 0.4),
+                  style: TextStyle(color: Color(0xFFB6C1D0), fontSize: 6, letterSpacing: 0.4, decoration: TextDecoration.none),
                 ),
                 const Text(
                   'TECHNOLOGY',
-                  style: TextStyle(color: Color(0xFFB6C1D0), fontSize: 6, letterSpacing: 0.6),
+                  style: TextStyle(color: Color(0xFFB6C1D0), fontSize: 6, letterSpacing: 0.6, decoration: TextDecoration.none),
                 ),
               ],
             ],
