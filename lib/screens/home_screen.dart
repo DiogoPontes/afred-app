@@ -9,7 +9,6 @@ import 'detect_rules_screen.dart';
 import 'modules_screen.dart';
 import 'module_records_screen.dart';
 import '../widgets/alfred_fab.dart';
-import '../widgets/alfred_brand_header.dart';
 import '../services/backup_service.dart';
 import '../services/day_records.dart';
 import '../services/supabase_service.dart';
@@ -629,22 +628,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 72,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0xFF101D33), Color(0xFF071326)],
-            ),
-            border: Border(
-              bottom: BorderSide(color: Color(0xFF203D60), width: 1),
-            ),
-          ),
-        ),
-        titleSpacing: 8,
-        title: AlfredBrandHeader(contextLabel: _dateLabel),
+        toolbarHeight: 48,
+        titleSpacing: 16,
+        title: Text(_dateLabel, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
             visualDensity: VisualDensity.compact,
