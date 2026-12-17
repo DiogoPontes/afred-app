@@ -1288,6 +1288,19 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Color(0xFF101D33), Color(0xFF071326)],
+            ),
+            border: Border(
+              bottom: BorderSide(color: Color(0xFF203D60), width: 1),
+            ),
+          ),
+        ),
         titleSpacing: 8,
         title: const AlfredBrandHeader(contextLabel: 'Investimentos'),
         actions: [
