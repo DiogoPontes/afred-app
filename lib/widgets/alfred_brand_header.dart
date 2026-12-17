@@ -23,10 +23,7 @@ class AlfredBrandHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          CustomPaint(
-            size: Size.square(compact ? 42 : 50),
-            painter: _AlfredRobotHeadPainter(),
-          ),
+          AlfredRobotHeadIcon(size: compact ? 42 : 50),
           SizedBox(width: compact ? 8 : 12),
           const Expanded(
             child: Column(
@@ -105,6 +102,18 @@ class AlfredBrandHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+class AlfredRobotHeadIcon extends StatelessWidget {
+  const AlfredRobotHeadIcon({super.key, this.size = 48});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.square(size),
+        painter: _AlfredRobotHeadPainter(),
+      );
 }
 
 class _AlfredRobotHeadPainter extends CustomPainter {
