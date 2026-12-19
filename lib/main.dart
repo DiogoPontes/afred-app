@@ -201,6 +201,11 @@ class _AuthGateState extends State<AuthGate> {
   bool _loggedIn = false;
   StreamSubscription<AuthState>? _authSubscription;
 
+  // Evita hidratações duplicadas quando o Supabase emite mais de um evento
+  // relacionado à mesma sessão (INITIAL_SESSION / SIGNED_IN).
+  Future<void>? _preparationInProgress;
+  String? _preparedUserId;
+
   @override
   void initState() {
     super.initState();
@@ -224,6 +229,7 @@ class _AuthGateState extends State<AuthGate> {
         }
         await _prepareData();
       } else if (!loggedIn && _loggedIn) {
+        _preparedUserId = null;
         if (mounted) {
           setState(() {
             _loggedIn = false;
@@ -249,14 +255,48 @@ class _AuthGateState extends State<AuthGate> {
       return;
     }
 
-    final sync = DataSyncService();
-    debugPrint('AuthGate: iniciando hidratação dos dados...');
-    await sync.hydrateFromSupabase();
-    await NotificationService.rescheduleStudyNotifications();
-    sync.startWatching();
+    // Os dados deste usuário já foram hidratados nesta instância do AuthGate.
+    if (_preparedUserId == userId) {
+      debugPrint('AuthGate: dados de $userId já preparados; ignorando nova hidratação.');
+      if (mounted) setState(() => _ready = true);
+      return;
+    }
 
-    if (mounted) {
-      setState(() => _ready = true);
+    // Se outra chamada já iniciou a preparação, aguarda a mesma operação.
+    final runningPreparation = _preparationInProgress;
+    if (runningPreparation != null) {
+      debugPrint('AuthGate: preparação já em andamento; aguardando operação existente.');
+      await runningPreparation;
+      return;
+    }
+
+    final completer = Completer<void>();
+    _preparationInProgress = completer.future;
+
+    try {
+      final sync = DataSyncService();
+      debugPrint('AuthGate: iniciando hidratação dos dados...');
+      await sync.hydrateFromSupabase();
+
+      // Notificações são uma etapa secundária: uma falha aqui não deve
+      // impedir a abertura do dashboard nem provocar nova hidratação.
+      try {
+        await NotificationService.rescheduleStudyNotifications();
+      } catch (e, stackTrace) {
+        debugPrint('AuthGate: falha ao reagendar notificações: $e');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+
+      sync.startWatching();
+      _preparedUserId = userId;
+      debugPrint('AuthGate: preparação concluída para $userId.');
+    } catch (e, stackTrace) {
+      debugPrint('AuthGate: erro durante preparação dos dados: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      _preparationInProgress = null;
+      if (!completer.isCompleted) completer.complete();
+      if (mounted) setState(() => _ready = true);
     }
   }
 
