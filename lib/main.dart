@@ -163,11 +163,25 @@ class AlfredApp extends StatelessWidget {
       builder: (context, child) => SafeArea(
         top: true,
         bottom: false,
-        child: Column(
-          children: [
-            const AlfredBrandHeader(),
-            Expanded(child: child ?? const SizedBox.expand()),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Chrome/Flutter Web pode reportar 1x1 durante mudanças
+            // transitórias do viewport (ex.: DevTools/device emulation).
+            // Não tentamos montar o cabeçalho e a tela nesse frame.
+            if (!constraints.hasBoundedWidth ||
+                !constraints.hasBoundedHeight ||
+                constraints.maxWidth < 80 ||
+                constraints.maxHeight < 80) {
+              return const SizedBox.shrink();
+            }
+
+            return Column(
+              children: [
+                const AlfredBrandHeader(),
+                Expanded(child: child ?? const SizedBox.expand()),
+              ],
+            );
+          },
         ),
       ),
       home: const AuthGate(),
