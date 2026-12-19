@@ -799,24 +799,36 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 900),
-                      child: GridView.builder(
-                        padding: const EdgeInsets.all(16),
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 200,
-                          mainAxisExtent: 130,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                        ),
-                        itemCount: modules.length + 2,
-                        itemBuilder: (ctx, index) {
-                          if (index == 0) return _notesSquare();
-                          if (index == 1) return _routinesSquare();
+                      child: LayoutBuilder(
+                        builder: (context, gridConstraints) {
+                          // Durante redimensionamentos e o retorno do OAuth,
+                          // o navegador pode entregar largura zero por um frame.
+                          // O GridView não pode calcular colunas com largura zero.
+                          if (!gridConstraints.hasBoundedWidth ||
+                              gridConstraints.maxWidth <= 32) {
+                            return const SizedBox.shrink();
+                          }
 
-                          final moduleIndex = index - 2;
-                          return _moduleSquare(
-                            modules[moduleIndex],
-                            byModule[modules[moduleIndex]]!,
+                          return GridView.builder(
+                            padding: const EdgeInsets.all(16),
+                            gridDelegate:
+                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 200,
+                              mainAxisExtent: 130,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                            ),
+                            itemCount: modules.length + 2,
+                            itemBuilder: (ctx, index) {
+                              if (index == 0) return _notesSquare();
+                              if (index == 1) return _routinesSquare();
+
+                              final moduleIndex = index - 2;
+                              return _moduleSquare(
+                                modules[moduleIndex],
+                                byModule[modules[moduleIndex]]!,
+                              );
+                            },
                           );
                         },
                       ),
