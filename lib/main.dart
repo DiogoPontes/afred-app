@@ -201,10 +201,13 @@ class _AuthGateState extends State<AuthGate> {
   bool _loggedIn = false;
   StreamSubscription<AuthState>? _authSubscription;
 
-  // Evita hidratações duplicadas quando o Supabase emite mais de um evento
-  // relacionado à mesma sessão (INITIAL_SESSION / SIGNED_IN).
-  Future<void>? _preparationInProgress;
-  String? _preparedUserId;
+  // Estado estático porque o Navigator pode ser recriado quando o Chrome
+  // altera o viewport (por exemplo, ao ativar a emulação de dispositivo).
+  // Assim, uma nova instância do AuthGate não repete a hidratação nem cria
+  // novas assinaturas Hive para o mesmo usuário.
+  static Future<void>? _preparationInProgress;
+  static String? _preparedUserId;
+  static final DataSyncService _syncService = DataSyncService();
 
   @override
   void initState() {
@@ -267,6 +270,9 @@ class _AuthGateState extends State<AuthGate> {
     if (runningPreparation != null) {
       debugPrint('AuthGate: preparação já em andamento; aguardando operação existente.');
       await runningPreparation;
+      if (mounted && SupabaseService.currentUserId == userId) {
+        setState(() => _ready = true);
+      }
       return;
     }
 
@@ -274,9 +280,8 @@ class _AuthGateState extends State<AuthGate> {
     _preparationInProgress = completer.future;
 
     try {
-      final sync = DataSyncService();
       debugPrint('AuthGate: iniciando hidratação dos dados...');
-      await sync.hydrateFromSupabase();
+      await _syncService.hydrateFromSupabase();
 
       // Notificações são uma etapa secundária: uma falha aqui não deve
       // impedir a abertura do dashboard nem provocar nova hidratação.
@@ -287,8 +292,12 @@ class _AuthGateState extends State<AuthGate> {
         debugPrintStack(stackTrace: stackTrace);
       }
 
-      sync.startWatching();
-      _preparedUserId = userId;
+      _syncService.startWatching();
+      // Não marcar a preparação de uma sessão antiga se houve logout/troca
+      // de usuário enquanto a hidratação estava em andamento.
+      if (SupabaseService.currentUserId == userId) {
+        _preparedUserId = userId;
+      }
       debugPrint('AuthGate: preparação concluída para $userId.');
     } catch (e, stackTrace) {
       debugPrint('AuthGate: erro durante preparação dos dados: $e');
