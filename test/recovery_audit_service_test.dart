@@ -73,6 +73,39 @@ void main() {
       expect(report.toJson()['mode'], 'dry_run_only');
     });
 
+
+    test('separates identical data stored under different keys', () {
+      const local = '''
+      {
+        "format": "alfred_recovery_audit_v1",
+        "boxes": [{
+          "box_name": "activities",
+          "records": [
+            {"hive_key": "local-key", "key_type": "String", "data": {"id": "run", "name": "Corrida"}}
+          ]
+        }]
+      }
+      ''';
+      const remote = '''
+      [{
+        "box_name": "activities",
+        "registros": [
+          {"hive_key": "remote-key", "key_type": "string", "data": {"name": "Corrida", "id": "run"}}
+        ]
+      }]
+      ''';
+
+      final report = RecoveryAuditService.compare(
+        localJson: local,
+        remoteJson: remote,
+      );
+      final activities = report.boxes.single;
+      expect(activities.sameDataDifferentKey, hasLength(1));
+      expect(activities.localOnly, isEmpty);
+      expect(activities.remoteOnly, isEmpty);
+      expect(report.proposedInsertionCount, 0);
+    });
+
     test('rejects an unknown local export format', () {
       expect(
         () => RecoveryAuditService.compare(
