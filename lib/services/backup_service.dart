@@ -1,5 +1,6 @@
 // lib/services/backup_service.dart
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -57,6 +58,80 @@ class BackupService {
     };
 
     return jsonEncode(payload);
+  }
+
+  /// Exporta todas as boxes locais para auditoria, sem alterar os dados.
+  /// Usado exclusivamente pelo modo de recuperação.
+  static Future<String> exportRecoveryAuditJson() async {
+    const recoveryBoxNames = [
+      'activities', 'activity_logs', 'alfred_box', 'alfred_daily_notes',
+      'alfred_detect_rules', 'alfred_finance_categories', 'alfred_modules',
+      'alfred_reading_activities', 'alfred_reading_books',
+      'alfred_routine_actions', 'alfred_routine_items', 'alfred_sessions',
+      'alfred_shopping_list', 'alfred_shopping_products',
+      'alfred_shopping_saved', 'alfred_shopping_tombstones',
+      'alfred_study_activities', 'alfred_study_disciplines',
+      'alfred_study_schedules', 'alfred_study_types', 'cards',
+      'finance_events', 'finance_invoice_payments', 'investment_categories',
+      'investments', 'meal_types', 'workout_exercises', 'workout_plans',
+      'workout_sessions',
+    ];
+
+    final exportedBoxes = <Map<String, dynamic>>[];
+    for (final name in recoveryBoxNames) {
+      final box = await _openBox(name);
+      final records = <Map<String, dynamic>>[];
+      for (final key in box.keys) {
+        records.add({
+          'hive_key': key.toString(),
+          'key_type': key.runtimeType.toString(),
+          'data': _recoverySafeValue(box.get(key)),
+        });
+      }
+      exportedBoxes.add({
+        'box_name': name,
+        'count': records.length,
+        'records': records,
+      });
+    }
+
+    return const JsonEncoder.withIndent('  ').convert({
+      'format': 'alfred_recovery_audit_v1',
+      'exported_at': DateTime.now().toUtc().toIso8601String(),
+      'total_boxes': exportedBoxes.length,
+      'total_records': exportedBoxes.fold<int>(
+        0, (sum, box) => sum + (box['count'] as int),
+      ),
+      'boxes': exportedBoxes,
+    });
+  }
+
+  static dynamic _recoverySafeValue(dynamic value) {
+    if (value == null || value is String || value is num || value is bool) {
+      return value;
+    }
+    if (value is DateTime) return value.toIso8601String();
+    if (value is Uint8List) {
+      return {'__hive_type': 'Uint8List', 'base64': base64Encode(value)};
+    }
+    if (value is List) {
+      return value.map(_recoverySafeValue).toList();
+    }
+    if (value is Map) {
+      final result = <String, dynamic>{};
+      for (final entry in value.entries) {
+        if (entry.key is! String) {
+          throw FormatException(
+            'Chave de mapa não textual em valor Hive: ${entry.key.runtimeType}',
+          );
+        }
+        result[entry.key as String] = _recoverySafeValue(entry.value);
+      }
+      return result;
+    }
+    throw FormatException(
+      'Tipo Hive não serializável para auditoria: ${value.runtimeType}',
+    );
   }
 
   // ═══════════════════════════════════════════════════════════════════════
