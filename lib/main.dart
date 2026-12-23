@@ -14,6 +14,7 @@ import 'services/notification_service.dart';
 import 'services/supabase_service.dart';
 import 'services/data_sync_service.dart';
 import 'widgets/alfred_brand_header.dart';
+import 'app_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +32,11 @@ Future<void> main() async {
   var stage = 'Inicialização do Supabase';
 
   try {
-    await SupabaseService.initialize();
+    if (!kAlfredRecoveryMode) {
+      await SupabaseService.initialize();
+    } else {
+      debugPrint('ALFRED_RECOVERY_MODE: Supabase desativado; usando somente Hive local.');
+    }
 
     stage = 'Inicialização do armazenamento local (Hive)';
     await Hive.initFlutter();
@@ -74,11 +79,13 @@ Future<void> main() async {
     stage = 'Configuração de idioma e datas';
     await initializeDateFormatting('pt_BR');
 
-    stage = 'Inicialização das notificações';
-    await NotificationService.init();
+    if (!kAlfredRecoveryMode) {
+      stage = 'Inicialização das notificações';
+      await NotificationService.init();
 
-    stage = 'Agendamento das notificações de estudo';
-    await NotificationService.rescheduleStudyNotifications();
+      stage = 'Agendamento das notificações de estudo';
+      await NotificationService.rescheduleStudyNotifications();
+    }
 
     debugPrint('ALFRED_DIAGNOSTIC: inicialização concluída');
     runApp(const AlfredApp());
@@ -209,6 +216,15 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
+    if (kAlfredRecoveryMode) {
+      // Abre diretamente o dashboard com os dados Hive já existentes.
+      // Nenhuma sessão remota, hidratação ou sincronização é iniciada.
+      _loggedIn = true;
+      _ready = true;
+      debugPrint('ALFRED_RECOVERY_MODE: dashboard local liberado.');
+      return;
+    }
+
     _loggedIn = SupabaseService.isLoggedIn;
 
     if (_loggedIn) {
@@ -307,7 +323,9 @@ class _AuthGateState extends State<AuthGate> {
         body: Center(child: CircularProgressIndicator()),
       );
     }
-    return _loggedIn ? const HomeScreen() : const LoginScreen();
+    return _loggedIn
+        ? const HomeScreen(recoveryMode: kAlfredRecoveryMode)
+        : const LoginScreen();
   }
 
   @override
