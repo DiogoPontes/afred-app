@@ -81,6 +81,12 @@ class DataSyncService {
     var inserted = 0;
     var preserved = 0;
     for (final boxName in boxNames) {
+      // Module keys are positional and currently differ between local and cloud.
+      // Do not merge them until a stable module ID migration is implemented.
+      if (boxName == 'alfred_modules') {
+        debugPrint('Sync: alfred_modules ignorada; requer reconciliação de índices.');
+        continue;
+      }
       try {
         final box = Hive.box(boxName);
         final values = grouped[boxName]!;
@@ -110,6 +116,9 @@ class DataSyncService {
   void startWatching() {
     if (_subscriptions.isNotEmpty) return;
     for (final boxName in boxNames) {
+      // Reordering modules deletes/recreates positional keys. Mirroring these
+      // events can race and overwrite a different module at the same index.
+      if (boxName == 'alfred_modules') continue;
       final Box box = Hive.box(boxName);
       _subscriptions.add(box.watch().listen((BoxEvent event) {
         _mirrorEvent(boxName, event);
