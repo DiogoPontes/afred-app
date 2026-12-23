@@ -69,11 +69,13 @@ Future<void> main() async {
       'finance_invoice_payments',
       'alfred_routine_actions',
       'alfred_routine_items',
+      'alfred_daily_notes',
+      'alfred_shopping_tombstones',
     ];
 
     for (final boxName in boxes) {
       stage = 'Abertura do armazenamento: $boxName';
-      await Hive.openBox(boxName);
+      await Hive.openBox(boxName, readOnly: kAlfredRecoveryMode);
     }
 
     stage = 'Configuração de idioma e datas';
