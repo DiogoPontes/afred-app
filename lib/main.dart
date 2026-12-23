@@ -14,6 +14,7 @@ import 'services/notification_service.dart';
 import 'services/supabase_service.dart';
 import 'services/data_sync_service.dart';
 import 'widgets/alfred_brand_header.dart';
+import 'app_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,6 +61,7 @@ Future<void> main() async {
       'alfred_shopping_products',
       'alfred_shopping_list',
       'alfred_shopping_saved',
+      'alfred_shopping_tombstones',
       'finance_events',
       'finance_invoice_payments',
       'alfred_routine_actions',
@@ -277,6 +279,13 @@ class _AuthGateState extends State<AuthGate> {
       final sync = DataSyncService();
       debugPrint('AuthGate: iniciando hidratação dos dados...');
       await sync.hydrateFromSupabase();
+
+      // A importação dos dados recuperados só roda quando explicitamente
+      // habilitada no build local por ALFRED_CLOUD_RECOVERY_IMPORT=true.
+      if (kAlfredCloudRecoveryImport) {
+        debugPrint('AuthGate: importação local conservadora habilitada.');
+        await sync.importLocalRecordsMissingFromSupabase();
+      }
 
       // Notificações são uma etapa secundária: uma falha aqui não deve
       // impedir a abertura do dashboard nem provocar nova hidratação.

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../services/supabase_service.dart';
+import '../app_config.dart';
 
 const String kShoppingProductsBox = 'alfred_shopping_products';
 const String kShoppingListBox = 'alfred_shopping_list';
@@ -64,14 +65,6 @@ bool _isFractionalUnit(String unit) =>
 
 double _stepFor(String unit) => _isFractionalUnit(unit) ? 0.1 : 1.0;
 
-// Chave de deduplicação: registros idênticos criados nos dois
-// aparelhos (mesmo nome, unidade e preço) colapsam em um só.
-String _prodKey(String name, String unit, double price) =>
-    '${_norm(name)}|${_norm(unit)}|${price.toStringAsFixed(2)}';
-
-String _itemKey(String name, String unit, double price) =>
-    '${_norm(name)}|${_norm(unit)}|${price.toStringAsFixed(2)}';
-
 class ShoppingScreen extends StatefulWidget {
   const ShoppingScreen({Key? key}) : super(key: key);
 
@@ -129,9 +122,13 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       await Hive.openBox(kShoppingTombstonesBox);
     }
 
-    // Sincroniza com a nuvem em segundo plano; a UI abre
-    // imediatamente com os dados locais e atualiza sozinha.
-    unawaited(_syncFromCloud());
+    // No modo de recuperação, compras permanecem exclusivamente locais.
+    // Evita consultas e qualquer tentativa de mesclagem com as tabelas remotas.
+    if (!kAlfredRecoveryMode) {
+      // Sincroniza com a nuvem em segundo plano; a UI abre
+      // imediatamente com os dados locais e atualiza sozinha.
+      unawaited(_syncFromCloud());
+    }
   }
 
   Box get _productsBox => Hive.box(kShoppingProductsBox);
@@ -171,6 +168,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   // ── Nuvem (Supabase): escrita espelhada + merge na abertura ──
 
   String? get _userId {
+    // Barreira central: nenhuma ação manual de compras pode acessar a nuvem
+    // enquanto o app estiver em modo de recuperação local.
+    if (kAlfredRecoveryMode) return null;
+
     try {
       return SupabaseService.client.auth.currentUser?.id;
     } catch (_) {
@@ -284,6 +285,8 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   }
 
   Future<void> _syncFromCloud() async {
+    if (kAlfredRecoveryMode) return;
+
     final uid = _userId;
     if (uid == null) return;
 
@@ -318,300 +321,101 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
 
   // ── Merge com deduplicação (dono = menor id, igual nos 2 aparelhos) ──
 
+  // ── Merge conservador: somente acrescenta registros remotos ausentes ──
+  //
+  // A sincronização automática nunca deduplica, apaga ou sobrescreve dados
+  // locais e nunca envia exclusões à nuvem. Conflitos e duplicidades ficam
+  // preservados para uma reconciliação explícita, após backup e comparação.
+
   Future<void> _mergeProducts(List<Map<String, dynamic>> rows) async {
-    final candidates = <String, Map<String, dynamic>>{};
-    final cloudIds = <String>{};
-    final junkCloudIds = <String>{};
+    var inserted = 0;
+    var skipped = 0;
 
     for (final row in rows) {
-      final id = row['id'].toString();
+      final id = (row['id'] ?? '').toString().trim();
       final name = (row['name'] ?? '').toString();
 
-      if (name.trim().isEmpty) {
-        junkCloudIds.add(id);
-        continue;
-      }
-      cloudIds.add(id);
-
-      final k = _prodKey(
-          name, (row['unit'] ?? '').toString(), _asDouble(row['price']));
-      final cur = candidates[k];
-      if (cur == null || id.compareTo(cur['id'] as String) < 0) {
-        candidates[k] = {
-          'id': id,
-          'name': name,
-          'unit': (row['unit'] ?? '').toString(),
-          'price': _asDouble(row['price']),
-        };
-      }
-    }
-
-    final localIds = <String>{};
-    for (final key in _productsBox.keys.toList()) {
-      final raw = _productsBox.get(key);
-      if (raw is! Map) continue;
-
-      final local = Map<String, dynamic>.from(raw);
-      final name = _nameOf(local);
-      if (name.trim().isEmpty) {
-        await _productsBox.delete(key);
-        continue;
-      }
-      final id = key.toString();
-      localIds.add(id);
-
-      final k = _prodKey(name, (local['unit'] ?? '').toString(),
-          _asDouble(local['price']));
-      final cur = candidates[k];
-      if (cur == null || id.compareTo(cur['id'] as String) < 0) {
-        candidates[k] = {
-          'id': id,
-          'name': name,
-          'unit': (local['unit'] ?? '').toString(),
-          'price': _asDouble(local['price']),
-        };
-      }
-    }
-
-    // Garante o dono de cada chave no local e na nuvem.
-    for (final cand in candidates.values) {
-      final id = cand['id'].toString();
-
-      if (_isTombstoned(id)) {
-        // Apagado pelo usuário antes → não deixa ressuscitar.
-        if (localIds.contains(id)) await _productsBox.delete(id);
-        unawaited(_cloudDeleteProduct(id));
+      if (id.isEmpty || name.trim().isEmpty || _isTombstoned(id)) {
+        skipped++;
         continue;
       }
 
-      final keep = {
+      // Uma chave local existente sempre vence automaticamente.
+      if (_productsBox.containsKey(id)) {
+        skipped++;
+        continue;
+      }
+
+      await _productsBox.put(id, {
         'id': id,
-        'name': cand['name'],
-        'unit': cand['unit'],
-        'price': _asDouble(cand['price']),
-      };
-
-      final localRaw = _productsBox.get(id);
-      if (localRaw is! Map ||
-          _nameOf(Map<String, dynamic>.from(localRaw)).trim().isEmpty) {
-        await _productsBox.put(id, keep);
-      }
-
-      if (!cloudIds.contains(id)) {
-        unawaited(_cloudUpsertProduct(keep));
-      }
+        'name': name,
+        'unit': (row['unit'] ?? '').toString(),
+        'price': _asDouble(row['price']),
+      });
+      inserted++;
     }
 
-    // Remove duplicados do local (e religa os itens da lista).
-    for (final key in _productsBox.keys.toList()) {
-      final raw = _productsBox.get(key);
-      if (raw is! Map) continue;
-
-      final local = Map<String, dynamic>.from(raw);
-      final id = key.toString();
-      final k = _prodKey(_nameOf(local), (local['unit'] ?? '').toString(),
-          _asDouble(local['price']));
-      final owner = candidates[k];
-
-      if (owner == null || owner['id'].toString() != id) {
-        await _productsBox.delete(key);
-        await _tombstone(id);
-        unawaited(_cloudDeleteProduct(id));
-
-        if (owner != null) {
-          await _relinkListItems(
-            oldProductId: id,
-            newProductId: owner['id'].toString(),
-          );
-        }
-      }
-    }
-
-    // Remove duplicados que ainda estão na nuvem.
-    for (final row in rows) {
-      final id = row['id'].toString();
-      final name = (row['name'] ?? '').toString();
-
-      if (name.trim().isEmpty || junkCloudIds.contains(id)) {
-        unawaited(_cloudDeleteProduct(id));
-        continue;
-      }
-
-      final k = _prodKey(
-          name, (row['unit'] ?? '').toString(), _asDouble(row['price']));
-      final owner = candidates[k];
-      if (owner == null || owner['id'].toString() != id) {
-        unawaited(_cloudDeleteProduct(id));
-      }
-    }
-  }
-
-  /// Itens da lista apontavam para um produto duplicado que foi
-  /// removido → religa para o produto que ficou.
-  Future<void> _relinkListItems({
-    required String oldProductId,
-    required String newProductId,
-  }) async {
-    for (final key in _listBox.keys.toList()) {
-      final raw = _listBox.get(key);
-      if (raw is! Map) continue;
-
-      final item = Map<String, dynamic>.from(raw);
-      if ((item['productId'] ?? '').toString() != oldProductId) continue;
-
-      item['productId'] = newProductId;
-      await _listBox.put(key, item);
-      unawaited(_cloudUpsertListItem(item));
-    }
+    debugPrint(
+      '[ShoppingSync] Produtos: $inserted remoto(s) acrescentado(s), '
+      '$skipped preservado(s)/ignorado(s). Nenhuma exclusão ou sobrescrita.',
+    );
   }
 
   Future<void> _mergeListItems(List<Map<String, dynamic>> rows) async {
-    final candidates = <String, Map<String, dynamic>>{};
-    final cloudIds = <String>{};
-    final junkCloudIds = <String>{};
+    var inserted = 0;
+    var skipped = 0;
 
     for (final row in rows) {
-      final id = row['id'].toString();
+      final id = (row['id'] ?? '').toString().trim();
       final name = (row['name'] ?? '').toString();
 
-      if (name.trim().isEmpty) {
-        junkCloudIds.add(id);
-        continue;
-      }
-      cloudIds.add(id);
-
-      final k = _itemKey(
-          name, (row['unit'] ?? '').toString(), _asDouble(row['price']));
-      final cur = candidates[k];
-      if (cur == null || id.compareTo(cur['id'] as String) < 0) {
-        candidates[k] = {
-          'id': id,
-          'productId': (row['product_id'] ?? '').toString(),
-          'name': name,
-          'unit': (row['unit'] ?? '').toString(),
-          'price': _asDouble(row['price']),
-          'quantity': _asDouble(row['quantity']),
-          'isBought': row['is_bought'] == true,
-        };
-      }
-    }
-
-    final localIds = <String>{};
-    for (final key in _listBox.keys.toList()) {
-      final raw = _listBox.get(key);
-      if (raw is! Map) continue;
-
-      final local = Map<String, dynamic>.from(raw);
-      final name = _nameOf(local);
-      if (name.trim().isEmpty) {
-        await _listBox.delete(key);
-        unawaited(_cloudDeleteListItem(key.toString()));
+      if (id.isEmpty || name.trim().isEmpty || _isTombstoned(id)) {
+        skipped++;
         continue;
       }
 
-      final id = key.toString();
-      localIds.add(id);
-
-      final k = _itemKey(name, (local['unit'] ?? '').toString(),
-          _asDouble(local['price']));
-      final cur = candidates[k];
-      if (cur == null || id.compareTo(cur['id'] as String) < 0) {
-        candidates[k] = {
-          'id': id,
-          'productId': (local['productId'] ?? '').toString(),
-          'name': name,
-          'unit': (local['unit'] ?? '').toString(),
-          'price': _asDouble(local['price']),
-          'quantity': _asDouble(local['quantity']),
-          'isBought': local['isBought'] == true,
-        };
-      }
-    }
-
-    for (final cand in candidates.values) {
-      final id = cand['id'].toString();
-
-      if (_isTombstoned(id)) {
-        if (localIds.contains(id)) await _listBox.delete(id);
-        unawaited(_cloudDeleteListItem(id));
+      // Não combina quantidades nem estado de compra por heurística.
+      // Se a chave já existe localmente, preserva o registro inteiro.
+      if (_listBox.containsKey(id)) {
+        skipped++;
         continue;
       }
 
-      final keep = {
+      await _listBox.put(id, {
         'id': id,
-        'productId': (cand['productId'] ?? '').toString(),
-        'name': cand['name'],
-        'unit': cand['unit'],
-        'price': _asDouble(cand['price']),
-        'quantity': _asDouble(cand['quantity']),
-        'isBought': cand['isBought'] == true,
-      };
-
-      final localRaw = _listBox.get(id);
-      if (localRaw is! Map ||
-          _nameOf(Map<String, dynamic>.from(localRaw)).trim().isEmpty) {
-        await _listBox.put(id, keep);
-      }
-
-      if (!cloudIds.contains(id)) {
-        unawaited(_cloudUpsertListItem(keep));
-      }
+        'productId': (row['product_id'] ?? '').toString(),
+        'name': name,
+        'unit': (row['unit'] ?? '').toString(),
+        'price': _asDouble(row['price']),
+        'quantity': _asDouble(row['quantity']),
+        'isBought': row['is_bought'] == true,
+      });
+      inserted++;
     }
 
-    // Remove duplicados do local.
-    for (final key in _listBox.keys.toList()) {
-      final raw = _listBox.get(key);
-      if (raw is! Map) continue;
-
-      final local = Map<String, dynamic>.from(raw);
-      final id = key.toString();
-      final k = _itemKey(_nameOf(local), (local['unit'] ?? '').toString(),
-          _asDouble(local['price']));
-      final owner = candidates[k];
-
-      if (owner == null || owner['id'].toString() != id) {
-        await _listBox.delete(key);
-        await _tombstone(id);
-        unawaited(_cloudDeleteListItem(id));
-      }
-    }
-
-    // Remove duplicados que ainda estão na nuvem.
-    for (final row in rows) {
-      final id = row['id'].toString();
-      final name = (row['name'] ?? '').toString();
-
-      if (name.trim().isEmpty || junkCloudIds.contains(id)) {
-        unawaited(_cloudDeleteListItem(id));
-        continue;
-      }
-
-      final k = _itemKey(
-          name, (row['unit'] ?? '').toString(), _asDouble(row['price']));
-      final owner = candidates[k];
-      if (owner == null || owner['id'].toString() != id) {
-        unawaited(_cloudDeleteListItem(id));
-      }
-    }
+    debugPrint(
+      '[ShoppingSync] Itens da lista: $inserted remoto(s) acrescentado(s), '
+      '$skipped preservado(s)/ignorado(s). Nenhuma exclusão ou sobrescrita.',
+    );
   }
 
   Future<void> _mergeSavedLists(List<Map<String, dynamic>> rows) async {
-    final cloudDays = <String>{};
+    var inserted = 0;
+    var skipped = 0;
 
     for (final row in rows) {
-      final day = (row['day'] ?? row['id'] ?? '').toString();
-      if (day.isEmpty) continue;
+      final day = (row['day'] ?? row['id'] ?? '').toString().trim();
 
-      if (_isTombstoned(day)) {
-        unawaited(_cloudDeleteSavedList(day));
+      if (day.isEmpty || _isTombstoned(day)) {
+        skipped++;
         continue;
       }
 
-      cloudDays.add(day);
-
-      // Só preenche o que não existe localmente; a escrita local
-      // já sobe para a nuvem na hora do save.
-      if (_savedBox.get(day) != null) continue;
+      // Uma lista salva local nunca é substituída automaticamente.
+      if (_savedBox.containsKey(day)) {
+        skipped++;
+        continue;
+      }
 
       final itemsRaw = row['items'];
       final items = itemsRaw is List
@@ -630,24 +434,13 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
             : items.length,
         'savedAt': (row['saved_at'] ?? '').toString(),
       });
+      inserted++;
     }
 
-    for (final key in _savedBox.keys.toList()) {
-      final keyStr = key.toString();
-
-      if (_isTombstoned(keyStr)) {
-        await _savedBox.delete(key);
-        continue;
-      }
-
-      if (!cloudDays.contains(keyStr)) {
-        final raw = _savedBox.get(key);
-        if (raw is Map) {
-          unawaited(_cloudUpsertSavedList(
-              keyStr, Map<String, dynamic>.from(raw)));
-        }
-      }
-    }
+    debugPrint(
+      '[ShoppingSync] Listas salvas: $inserted remoto(s) acrescentada(s), '
+      '$skipped preservada(s)/ignorada(s). Nenhuma exclusão ou sobrescrita.',
+    );
   }
 
   // ── Dados ──
