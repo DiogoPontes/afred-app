@@ -17,11 +17,19 @@ class DataSyncService {
   ];
   final List<StreamSubscription<BoxEvent>> _subscriptions = [];
 
-  /// Busca todos os dados em uma consulta paginada e atualiza o Hive local.
-  /// A paginação respeita o limite padrão de linhas do Supabase.
+  /// Busca os dados remotos em páginas e faz uma mesclagem conservadora.
+  ///
+  /// Política de segurança:
+  /// - nunca limpa uma box;
+  /// - nunca substitui uma chave que já existe localmente;
+  /// - inclui somente registros remotos cuja chave ainda não existe no Hive.
+  ///
+  /// Conflitos devem ser resolvidos por uma rotina explícita de reconciliação,
+  /// comparando conteúdo e origem. Isso evita que uma hidratação apague dados
+  /// locais ou sobrescreva silenciosamente uma versão recuperada.
   Future<void> hydrateFromSupabase() async {
     final stopwatch = Stopwatch()..start();
-    debugPrint('Sync: iniciando hidratação dos dados...');
+    debugPrint('Sync: iniciando mesclagem conservadora dos dados...');
     final client = SupabaseService.client;
     final session = client.auth.currentSession;
     final userId = client.auth.currentUser?.id;
@@ -48,7 +56,7 @@ class DataSyncService {
     } catch (e, stackTrace) {
       debugPrint('Sync: falha ao buscar dados remotos: $e');
       debugPrintStack(stackTrace: stackTrace);
-      return; // Não limpa nenhum box se a busca remota falhar.
+      return;
     }
 
     final grouped = <String, Map<dynamic, dynamic>>{
@@ -58,27 +66,45 @@ class DataSyncService {
       if (rawRow is! Map) continue;
       final boxName = rawRow['box_name']?.toString();
       final target = grouped[boxName];
-      if (target == null) continue;
+      if (target == null) {
+        debugPrint('Sync: box remota não monitorada ignorada: $boxName');
+        continue;
+      }
       try {
-        target[_parseKey(rawRow['hive_key'], rawRow['key_type'])] = rawRow['data'];
+        target[_parseKey(rawRow['hive_key'], rawRow['key_type'])] =
+            rawRow['data'];
       } catch (e) {
         debugPrint('Sync: registro ignorado em "$boxName": $e');
       }
     }
 
+    var inserted = 0;
+    var preserved = 0;
     for (final boxName in boxNames) {
       try {
         final box = Hive.box(boxName);
-        await box.clear();
         final values = grouped[boxName]!;
-        if (values.isNotEmpty) await box.putAll(values);
+        for (final entry in values.entries) {
+          if (box.containsKey(entry.key)) {
+            // Local wins on collision until the user explicitly reconciles it.
+            preserved++;
+            continue;
+          }
+          await box.put(entry.key, entry.value);
+          inserted++;
+        }
       } catch (e, stackTrace) {
-        debugPrint('Sync: erro ao atualizar box "$boxName": $e');
+        debugPrint('Sync: erro ao mesclar box "$boxName": $e');
         debugPrintStack(stackTrace: stackTrace);
       }
     }
+
     stopwatch.stop();
-    debugPrint('Sync: hidratação concluída em ${stopwatch.elapsedMilliseconds} ms; ${rows.length} registro(s); ${((rows.length / pageSize).ceil().clamp(1, 9999))} página(s).');
+    debugPrint(
+      'Sync: mesclagem concluída em ${stopwatch.elapsedMilliseconds} ms; '
+      '${rows.length} registro(s) remoto(s), $inserted incluído(s), '
+      '$preserved conflito(s) local(is) preservado(s).',
+    );
   }
 
   void startWatching() {
@@ -123,11 +149,13 @@ class DataSyncService {
     if (type == 'double') return double.parse(rawKey.toString());
     return rawKey.toString();
   }
+
   String _keyType(dynamic key) {
     if (key is int) return 'int';
     if (key is double) return 'double';
     return 'string';
   }
+
   dynamic _sanitize(dynamic value) {
     return jsonDecode(jsonEncode(value, toEncodable: (dynamic object) {
       if (object is DateTime) return object.toIso8601String();
