@@ -30,6 +30,7 @@ class RecoveryAuditService {
       final remoteOnly = <RecoveryRecord>[];
       final identical = <RecoveryRecord>[];
       final conflicts = <RecoveryConflict>[];
+      final sameDataDifferentKey = <RecoveryKeyMismatch>[];
 
       for (final entry in local.entries) {
         final remoteRecord = remote[entry.key];
@@ -52,6 +53,33 @@ class RecoveryAuditService {
         }
       }
 
+      // Mesmo conteúdo sob chaves diferentes não deve ser tratado como
+      // candidato automático de inserção. Pareamento um a um evita duplicar
+      // o mesmo registro quando houver conteúdos repetidos.
+      final unmatchedRemote = [...remoteOnly];
+      final unmatchedLocal = <RecoveryRecord>[];
+      for (final localRecord in localOnly) {
+        final matchIndex = unmatchedRemote.indexWhere(
+          (remoteRecord) =>
+              _canonicalJson(localRecord.data) ==
+              _canonicalJson(remoteRecord.data),
+        );
+        if (matchIndex < 0) {
+          unmatchedLocal.add(localRecord);
+        } else {
+          sameDataDifferentKey.add(RecoveryKeyMismatch(
+            local: localRecord,
+            remote: unmatchedRemote.removeAt(matchIndex),
+          ));
+        }
+      }
+      localOnly
+        ..clear()
+        ..addAll(unmatchedLocal);
+      remoteOnly
+        ..clear()
+        ..addAll(unmatchedRemote);
+
       reports.add(RecoveryBoxReport(
         boxName: name,
         localCount: local.length,
@@ -60,6 +88,7 @@ class RecoveryAuditService {
         localOnly: localOnly,
         remoteOnly: remoteOnly,
         conflicts: conflicts,
+        sameDataDifferentKey: sameDataDifferentKey,
         isProtected: name == protectedBox,
       ));
     }
@@ -184,6 +213,13 @@ class RecoveryRecord {
   final dynamic data;
 }
 
+class RecoveryKeyMismatch {
+  const RecoveryKeyMismatch({required this.local, required this.remote});
+
+  final RecoveryRecord local;
+  final RecoveryRecord remote;
+}
+
 class RecoveryConflict {
   const RecoveryConflict({required this.local, required this.remote});
 
@@ -200,6 +236,7 @@ class RecoveryBoxReport {
     required this.localOnly,
     required this.remoteOnly,
     required this.conflicts,
+    required this.sameDataDifferentKey,
     required this.isProtected,
   });
 
@@ -210,6 +247,7 @@ class RecoveryBoxReport {
   final List<RecoveryRecord> localOnly;
   final List<RecoveryRecord> remoteOnly;
   final List<RecoveryConflict> conflicts;
+  final List<RecoveryKeyMismatch> sameDataDifferentKey;
   final bool isProtected;
 
   /// Candidatos locais que podem ser avaliados numa etapa posterior.
@@ -235,6 +273,8 @@ class RecoveryAuditReport {
       boxes.fold(0, (sum, box) => sum + box.remoteOnly.length);
   int get conflictCount =>
       boxes.fold(0, (sum, box) => sum + box.conflicts.length);
+  int get sameDataDifferentKeyCount => boxes.fold(
+      0, (sum, box) => sum + box.sameDataDifferentKey.length);
   int get proposedInsertionCount =>
       boxes.fold(0, (sum, box) => sum + box.proposedLocalInsertions.length);
 
@@ -246,6 +286,7 @@ class RecoveryAuditReport {
           'local_only': localOnlyCount,
           'remote_only': remoteOnlyCount,
           'conflicts': conflictCount,
+          'same_data_different_key': sameDataDifferentKeyCount,
           'proposed_local_insertions': proposedInsertionCount,
         },
         'boxes': [
@@ -258,6 +299,7 @@ class RecoveryAuditReport {
               'local_only': box.localOnly.length,
               'remote_only': box.remoteOnly.length,
               'conflicts': box.conflicts.length,
+              'same_data_different_key': box.sameDataDifferentKey.length,
               'protected': box.isProtected,
               'proposed_insertions': box.proposedLocalInsertions.length,
               'local_only_records': [
@@ -274,6 +316,15 @@ class RecoveryAuditReport {
                     'hive_key': record.hiveKey,
                     'key_type': record.keyType,
                     'data': record.data,
+                  }
+              ],
+              'same_data_different_key_records': [
+                for (final mismatch in box.sameDataDifferentKey)
+                  {
+                    'local_hive_key': mismatch.local.hiveKey,
+                    'remote_hive_key': mismatch.remote.hiveKey,
+                    'key_type': mismatch.local.keyType,
+                    'data': mismatch.local.data,
                   }
               ],
               'conflict_records': [
