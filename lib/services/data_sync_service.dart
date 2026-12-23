@@ -132,16 +132,23 @@ class DataSyncService {
     const pageSize = 1000;
     var offset = 0;
     final remoteKeys = <String>{};
+    final remoteActivityIds = <String>{};
     try {
       while (true) {
         final page = await client.from('alfred_records')
-            .select('box_name,hive_key')
+            .select('box_name,hive_key,data')
             .eq('user_id', userId)
             .order('box_name')
             .order('hive_key')
             .range(offset, offset + pageSize - 1);
         for (final row in page) {
           remoteKeys.add('${row['box_name']}|${row['hive_key']}');
+          if (row['box_name'] == 'activities' && row['data'] is Map) {
+            final activityId = (row['data'] as Map)['id']?.toString();
+            if (activityId != null && activityId.isNotEmpty) {
+              remoteActivityIds.add(activityId);
+            }
+          }
         }
         if (page.length < pageSize) break;
         offset += pageSize;
@@ -160,11 +167,23 @@ class DataSyncService {
         for (final key in box.keys) {
           final hiveKey = key.toString();
           if (remoteKeys.contains('$boxName|$hiveKey')) continue;
+
+          // A caixa activities teve cinco registros com o mesmo conteúdo lógico
+          // e IDs internos iguais, mas chaves Hive diferentes entre local e nuvem.
+          // Não cria duplicatas: só importa uma atividade realmente nova.
+          final localValue = box.get(key);
+          if (boxName == 'activities' && localValue is Map) {
+            final activityId = localValue['id']?.toString();
+            if (activityId != null && remoteActivityIds.contains(activityId)) {
+              continue;
+            }
+          }
+
           pending.add({
             'box_name': boxName,
             'hive_key': hiveKey,
             'key_type': _keyType(key),
-            'data': _sanitize(box.get(key)),
+            'data': _sanitize(localValue),
             'user_id': userId,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           });
