@@ -65,14 +65,6 @@ bool _isFractionalUnit(String unit) =>
 
 double _stepFor(String unit) => _isFractionalUnit(unit) ? 0.1 : 1.0;
 
-// Chave de deduplicação: registros idênticos criados nos dois
-// aparelhos (mesmo nome, unidade e preço) colapsam em um só.
-String _prodKey(String name, String unit, double price) =>
-    '${_norm(name)}|${_norm(unit)}|${price.toStringAsFixed(2)}';
-
-String _itemKey(String name, String unit, double price) =>
-    '${_norm(name)}|${_norm(unit)}|${price.toStringAsFixed(2)}';
-
 class ShoppingScreen extends StatefulWidget {
   const ShoppingScreen({Key? key}) : super(key: key);
 
@@ -176,6 +168,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   // ── Nuvem (Supabase): escrita espelhada + merge na abertura ──
 
   String? get _userId {
+    // Barreira central: nenhuma ação manual de compras pode acessar a nuvem
+    // enquanto o app estiver em modo de recuperação local.
+    if (kAlfredRecoveryMode) return null;
+
     try {
       return SupabaseService.client.auth.currentUser?.id;
     } catch (_) {
@@ -289,6 +285,8 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   }
 
   Future<void> _syncFromCloud() async {
+    if (kAlfredRecoveryMode) return;
+
     final uid = _userId;
     if (uid == null) return;
 
