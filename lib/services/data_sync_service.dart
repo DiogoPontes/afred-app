@@ -13,6 +13,8 @@ class DataSyncService {
     'meal_types', 'alfred_study_types', 'alfred_study_activities',
     'alfred_study_schedules', 'alfred_study_disciplines', 'investments',
     'investment_categories', 'finance_events', 'finance_invoice_payments',
+    'alfred_shopping_products', 'alfred_shopping_list',
+    'alfred_shopping_saved', 'alfred_shopping_tombstones',
     'alfred_routine_actions', 'alfred_routine_items',
   ];
   final List<StreamSubscription<BoxEvent>> _subscriptions = [];
