@@ -689,6 +689,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 case 'focus':
                   await _openFocusMode();
                   break;
+                case 'recovery_export':
+                  final json = await BackupService.exportRecoveryAuditJson();
+                  await Clipboard.setData(ClipboardData(text: json));
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Auditoria completa copiada. Cole em um arquivo .json.'),
+                    duration: Duration(seconds: 5),
+                  ));
+                  break;
                 case 'backup_copy':
                   final json = await BackupService.exportBackupJson();
                   await Clipboard.setData(ClipboardData(text: json));
@@ -754,6 +763,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       leading: Icon(Icons.center_focus_strong),
                       title: Text('Modo Foco'))),
               const PopupMenuDivider(),
+              if (widget.recoveryMode)
+                const PopupMenuItem(
+                  value: 'recovery_export',
+                  child: ListTile(
+                    leading: Icon(Icons.fact_check_outlined),
+                    title: Text('Exportar auditoria completa'),
+                    subtitle: Text('Todos os 29 bancos locais'),
+                  ),
+                ),
               const PopupMenuItem(
                   value: 'backup_copy',
                   child: ListTile(
