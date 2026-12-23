@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../services/supabase_service.dart';
+import '../app_config.dart';
 
 const String kShoppingProductsBox = 'alfred_shopping_products';
 const String kShoppingListBox = 'alfred_shopping_list';
@@ -129,9 +130,13 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       await Hive.openBox(kShoppingTombstonesBox);
     }
 
-    // Sincroniza com a nuvem em segundo plano; a UI abre
-    // imediatamente com os dados locais e atualiza sozinha.
-    unawaited(_syncFromCloud());
+    // No modo de recuperação, compras permanecem exclusivamente locais.
+    // Evita consultas e qualquer tentativa de mesclagem com as tabelas remotas.
+    if (!kAlfredRecoveryMode) {
+      // Sincroniza com a nuvem em segundo plano; a UI abre
+      // imediatamente com os dados locais e atualiza sozinha.
+      unawaited(_syncFromCloud());
+    }
   }
 
   Box get _productsBox => Hive.box(kShoppingProductsBox);
