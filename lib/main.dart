@@ -75,7 +75,7 @@ Future<void> main() async {
 
     for (final boxName in boxes) {
       stage = 'Abertura do armazenamento: $boxName';
-      await Hive.openBox(boxName, readOnly: kAlfredRecoveryMode);
+      await Hive.openBox(boxName);
     }
 
     stage = 'Configuração de idioma e datas';
