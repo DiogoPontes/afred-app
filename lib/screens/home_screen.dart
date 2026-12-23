@@ -23,7 +23,10 @@ import '../services/notification_service.dart';
 
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+  const HomeScreen({Key? key, this.recoveryMode = false}) : super(key: key);
+
+  /// Quando ativo, exibe o Hive local sem depender de sessão Supabase.
+  final bool recoveryMode;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -213,10 +216,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  String get _userEmail =>
-      SupabaseService.client.auth.currentUser?.email ?? 'Sessão expirada';
+  String get _userEmail => widget.recoveryMode
+      ? 'Modo de recuperação local'
+      : SupabaseService.client.auth.currentUser?.email ?? 'Sessão expirada';
 
   String get _userName {
+    if (widget.recoveryMode) return 'Perfil recuperado';
     final meta = SupabaseService.client.auth.currentUser?.userMetadata;
     final name = (meta?['full_name'] ?? meta?['name'])?.toString();
 
@@ -225,8 +230,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return _userEmail;
   }
 
-  String? get _userAvatarUrl =>
-      SupabaseService.client.auth.currentUser?.userMetadata?['avatar_url']
+  String? get _userAvatarUrl => widget.recoveryMode
+      ? null
+      : SupabaseService.client.auth.currentUser?.userMetadata?['avatar_url']
           ?.toString();
 
   Widget _userAvatar() {
@@ -631,7 +637,10 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         toolbarHeight: 48,
         titleSpacing: 16,
-        title: Text(_dateLabel, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        title: Text(
+            widget.recoveryMode ? 'RECUPERAÇÃO • $_dateLabel' : _dateLabel,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
         actions: [
           IconButton(
             visualDensity: VisualDensity.compact,
@@ -647,7 +656,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.chevron_right, size: 20),
             onPressed: () => _changeDay(1),
           ),
-          if (kIsWeb)
+          if (kIsWeb && !widget.recoveryMode)
             IconButton(
               tooltip: 'Ativar notificações do navegador',
               icon: const Icon(Icons.notifications_active_outlined, size: 20),
@@ -750,23 +759,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ListTile(
                       leading: Icon(Icons.copy_all),
                       title: Text('Copiar Backup'))),
-              const PopupMenuItem(
-                  value: 'backup_restore',
-                  child: ListTile(
-                      leading: Icon(Icons.restore),
-                      title: Text('Restaurar Backup'))),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                  value: 'sign_out',
-                  child: ListTile(
-                      leading: Icon(Icons.logout, color: Colors.red),
-                      title: Text('Sair',
-                          style: TextStyle(color: Colors.red)))),
+              if (!widget.recoveryMode) ...[
+                const PopupMenuItem(
+                    value: 'backup_restore',
+                    child: ListTile(
+                        leading: Icon(Icons.restore),
+                        title: Text('Restaurar Backup'))),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                    value: 'sign_out',
+                    child: ListTile(
+                        leading: Icon(Icons.logout, color: Colors.red),
+                        title: Text('Sair',
+                            style: TextStyle(color: Colors.red)))),
+              ],
             ],
           ),
         ],
       ),
-      floatingActionButton: AlfredFab(onTap: _showQuickAdd),
+      floatingActionButton: widget.recoveryMode
+          ? null
+          : AlfredFab(onTap: _showQuickAdd),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: recordsListenable(),
