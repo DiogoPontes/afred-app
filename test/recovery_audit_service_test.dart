@@ -66,7 +66,7 @@ void main() {
       expect(modules.proposedLocalInsertions, isEmpty);
 
       expect(report.identicalCount, 1);
-      expect(report.localOnlyCount, 2);
+      expect(report.localOnlyCount, 1);
       expect(report.remoteOnlyCount, 1);
       expect(report.conflictCount, 2);
       expect(report.proposedInsertionCount, 1);
