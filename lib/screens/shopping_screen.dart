@@ -853,6 +853,65 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     _snack('Lista salva em ${_labelOfDayKey(dayKey)}');
   }
 
+  Future<void> _finishPurchase() async {
+    final items = _listItems;
+    if (items.isEmpty) return;
+
+    final today = _dayKeyOf(DateTime.now());
+    final existing = _savedLists.where((saved) =>
+        (saved['day'] ?? '').toString() == today).toList();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Finalizar compra?'),
+        content: Text(
+          'A lista será salva no histórico de hoje e os ${items.length} itens serão retirados da lista atual. ${existing.isNotEmpty ? 'Já existe uma lista salva para hoje; ela será substituída.' : ''}',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogCtx, false), child: const Text('Continuar comprando')),
+          FilledButton(onPressed: () => Navigator.pop(dialogCtx, true), child: const Text('Salvar e finalizar')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final snapshotItems = items.map((item) {
+      final quantity = _asDouble(item['quantity']);
+      final price = _asDouble(item['price']);
+      return {
+        'name': _nameOf(item),
+        'unit': (item['unit'] ?? '').toString(),
+        'quantity': quantity,
+        'price': price,
+        'lineTotal': quantity * price,
+        'isBought': item['isBought'] == true,
+      };
+    }).toList();
+    final total = snapshotItems.fold<double>(
+        0, (sum, item) => sum + (item['lineTotal'] as double));
+    final snapshot = {
+      'day': today,
+      'items': snapshotItems,
+      'total': total,
+      'units': items.length,
+      'savedAt': DateTime.now().toIso8601String(),
+      'completed': true,
+    };
+
+    _untombstone(today);
+    await _savedBox.put(today, snapshot);
+    unawaited(_cloudUpsertSavedList(today, snapshot));
+
+    for (final item in items) {
+      final id = item['id'].toString();
+      await _listBox.delete(id);
+      await _tombstone(id);
+      unawaited(_cloudDeleteListItem(id));
+    }
+    if (mounted) _snack('Compra finalizada e salva no histórico.');
+  }
+
   Future<void> _confirmDeleteSavedList(Map<String, dynamic> snap) async {
     final dayKey = (snap['day'] ?? '').toString();
     final boxKey = snap['_key'] ?? dayKey;
@@ -1069,6 +1128,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                     children: [
                       _buildSearchField(),
                       const SizedBox(height: 12),
+                      _buildFrequentProducts(),
                       _buildCurrentList(),
                       const SizedBox(height: 12),
                       _buildSavedLists(),
@@ -1083,20 +1143,24 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     );
   }
 
-  Widget _buildCurrentList() {  Widget _buildCurrentList() {
+  Widget _buildCurrentList() {
     final items = _listItems;
-    final visible =
-        items.where((it) => _matches(_nameOf(it))).toList();
+    final visible = items.where((it) => _matches(_nameOf(it))).toList();
+    final pending = visible.where((it) => it['isBought'] != true).toList();
+    final bought = visible.where((it) => it['isBought'] == true).toList();
 
-    // Soma de TODOS os itens (o fold antigo tinha um bug que
-    // descartava o acumulador e sobrava só o último item).
-    final total = items.fold<double>(
-        0, (s, it) => s + _asDouble(it['price']) * _asDouble(it['quantity']));
+    double subtotal(List<Map<String, dynamic>> rows) => rows.fold<double>(
+          0,
+          (sum, item) => sum +
+              _asDouble(item['price']) * _asDouble(item['quantity']),
+        );
 
-    // Libera controllers/focus de itens que saíram da lista.
+    final total = subtotal(items);
+    final pendingTotal = subtotal(items.where((it) => it['isBought'] != true).toList());
+    final boughtTotal = subtotal(items.where((it) => it['isBought'] == true).toList());
+
     final liveIds = items.map((e) => e['id'].toString()).toSet();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _cleanupCtrls(liveIds));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _cleanupCtrls(liveIds));
 
     return Card(
       child: Padding(
@@ -1106,63 +1170,135 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           children: [
             Row(
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Lista atual',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        '${items.length} ${items.length == 1 ? 'item' : 'itens'} • ${items.where((it) => it['isBought'] == true).length} comprados • ${_money(total)}',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey[600]),
-                      ),
-                    ],
-                  ),
+                const Expanded(
+                  child: Text('Lista atual',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
-                SizedBox(
-                  height: 32,
-                  width: 32,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    tooltip: 'Salvar lista em um dia',
-                    icon: const Icon(Icons.save_outlined),
-                    onPressed: _saveToDay,
-                  ),
+                IconButton(
+                  tooltip: 'Salvar lista',
+                  onPressed: _saveToDay,
+                  icon: const Icon(Icons.save_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Finalizar compra',
+                  onPressed: items.isEmpty ? null : _finishPurchase,
+                  icon: const Icon(Icons.task_alt),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: _summaryMetric('Total estimado', _money(total))),
+                      Expanded(child: _summaryMetric('Pendente', _money(pendingTotal))),
+                      Expanded(child: _summaryMetric('Comprado', _money(boughtTotal))),
+                    ],
+                  ),
+                  const Divider(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('${items.length} itens',
+                          style: const TextStyle(fontSize: 12)),
+                      Text('${items.where((it) => it['isBought'] == true).length} de ${items.length} comprados',
+                          style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(
+                    value: items.isEmpty
+                        ? 0
+                        : items.where((it) => it['isBought'] == true).length /
+                            items.length,
+                    minHeight: 5,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ],
+              ),
+            ),
             if (items.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
                 child: Center(
-                  child: Text(
-                    'Adicione produtos pelo catálogo abaixo.',
-                    style: TextStyle(color: Colors.grey),
-                  ),
+                  child: Text('Adicione produtos pela busca acima.',
+                      style: TextStyle(color: Colors.grey)),
                 ),
               )
             else if (visible.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Center(
-                  child: Text(
-                    'Nenhum item encontrado para "$_query".',
-                    style: const TextStyle(color: Colors.grey),
-                  ),
+                  child: Text('Nenhum item encontrado para "$_query".',
+                      style: const TextStyle(color: Colors.grey)),
                 ),
               )
-            else
-              ...visible.map(_buildListItem),
+            else ...[
+              const SizedBox(height: 10),
+              _sectionHeader('Pendentes', pending.length, pendingTotal,
+                  icon: Icons.shopping_cart_outlined),
+              if (pending.isEmpty)
+                _emptySection('Tudo comprado nesta lista.')
+              else
+                ...pending.map(_buildListItem),
+              const SizedBox(height: 10),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                initiallyExpanded: bought.isNotEmpty,
+                title: Text('Comprados (${bought.length})',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(_money(boughtTotal),
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                children: bought.map(_buildListItem).toList(),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  Widget _summaryMetric(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: TextStyle(fontSize: 10, color: Colors.grey[600])),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionHeader(String title, int count, double total,
+      {required IconData icon}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 18),
+          const SizedBox(width: 7),
+          Expanded(child: Text('$title ($count)',
+              style: const TextStyle(fontWeight: FontWeight.w600))),
+          Text(_money(total), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptySection(String message) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Text(message, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+      );
 
   Widget _buildListItem(Map<String, dynamic> item) {
     final id = item['id'].toString();
@@ -1304,22 +1440,101 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     if (saved.isEmpty) return const SizedBox.shrink();
 
     return Card(
+      child: ExpansionTile(
+        initiallyExpanded: false,
+        title: Text('Listas salvas (${saved.length})',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        subtitle: const Text('Abra uma lista para visualizar ou reutilizar.',
+            style: TextStyle(fontSize: 12)),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        children: saved.map(_buildSavedRow).toList(),
+      ),
+    );
+  }
+
+  Widget _buildFrequentProducts() {
+    final counts = <String, int>{};
+    final samples = <String, Map<String, dynamic>>{};
+    for (final saved in _savedLists) {
+      final raw = saved['items'];
+      if (raw is! List) continue;
+      for (final value in raw.whereType<Map>()) {
+        final item = Map<String, dynamic>.from(value);
+        final name = _nameOf(item).trim();
+        final unit = (item['unit'] ?? '').toString().trim();
+        if (name.isEmpty) continue;
+        final key = '${_norm(name)}|${_norm(unit)}';
+        counts[key] = (counts[key] ?? 0) + 1;
+        samples[key] = item;
+      }
+    }
+
+    final ranked = counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    final top = ranked.take(6).toList();
+    if (top.isEmpty) return const SizedBox.shrink();
+
+    return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Listas salvas',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
+            const Text('Mais usados',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text(
-              'Toque em uma lista para abrir os itens.',
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            Text('Atalhos baseados nas listas salvas.',
+                style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: top.map((key) {
+                final item = samples[key]!;
+                final name = _nameOf(item);
+                final unit = (item['unit'] ?? '').toString();
+                final alreadyAdded = _listItems.any((current) =>
+                    _norm(_nameOf(current)) == _norm(name) &&
+                    _norm((current['unit'] ?? '').toString()) == _norm(unit));
+                return ActionChip(
+                  avatar: Icon(
+                    alreadyAdded ? Icons.check : Icons.add,
+                    size: 16,
+                  ),
+                  label: Text(name, overflow: TextOverflow.ellipsis),
+                  onPressed: alreadyAdded
+                      ? null
+                      : () async {
+                          final catalog = _products.where((product) =>
+                              _norm(_nameOf(product)) == _norm(name) &&
+                              _norm((product['unit'] ?? '').toString()) == _norm(unit));
+                          final product = catalog.isEmpty
+                              ? <String, dynamic>{
+                                  'id': '',
+                                  'name': name,
+                                  'unit': unit,
+                                  'price': _asDouble(item['price']),
+                                }
+                              : catalog.first;
+                          if ((product['id'] ?? '').toString().isNotEmpty) {
+                            await _addToList(product);
+                          } else {
+                            final newItem = <String, dynamic>{
+                              'id': _newId(),
+                              'productId': '',
+                              'name': name,
+                              'unit': unit,
+                              'price': _asDouble(item['price']),
+                              'quantity': 1.0,
+                              'isBought': false,
+                            };
+                            await _listBox.put(newItem['id'], newItem);
+                            unawaited(_cloudUpsertListItem(newItem));
+                          }
+                        },
+                );
+              }).toList(),
             ),
-            const SizedBox(height: 4),
-            ...saved.map(_buildSavedRow),
           ],
         ),
       ),
