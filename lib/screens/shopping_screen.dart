@@ -590,6 +590,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     double? price,
     double quantity = 1.0,
   }) async {
+    if (_listItemForProduct(product['id']) != null) {
+      _snack('${_nameOf(product)} já está na lista atual');
+      return;
+    }
     final item = {
       'id': _newId(),
       'productId': product['id'].toString(),
@@ -639,10 +643,12 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     unawaited(_cloudDeleteProduct(product['id'].toString()));
   }
 
-  Future<void> _showProductDialog(
-      {Map<String, dynamic>? existingProduct}) async {
+  Future<void> _showProductDialog({
+    Map<String, dynamic>? existingProduct,
+    String initialName = '',
+  }) async {
     final nameCtrl = TextEditingController(
-        text: existingProduct?['name']?.toString() ?? '');
+        text: existingProduct?['name']?.toString() ?? initialName);
     final unitCtrl = TextEditingController(
         text: (existingProduct?['unit'] ?? '').toString());
     final priceCtrl = TextEditingController(
@@ -875,28 +881,81 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     if (dayKey.isNotEmpty) unawaited(_cloudDeleteSavedList(dayKey));
   }
 
-  /// Abre a lista salva: itens, quantidades, totais e botão excluir.
+  /// Reutiliza um snapshot sem apagar nem sobrescrever a lista atual.
+  /// Duplicados por nome + unidade são ignorados.
+  Future<void> _reuseSavedList(Map<String, dynamic> snap) async {
+    final raw = snap['items'];
+    final savedItems = raw is List
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+
+    final existingKeys = <String>{};
+    for (final current in _listItems) {
+      existingKeys.add('${_norm(_nameOf(current))}|${_norm((current['unit'] ?? '').toString())}');
+    }
+
+    var added = 0;
+    var skipped = 0;
+    for (final saved in savedItems) {
+      final name = _nameOf(saved).trim();
+      final unit = (saved['unit'] ?? '').toString().trim();
+      final quantity = _asDouble(saved['quantity']);
+      if (name.isEmpty || quantity <= 0) {
+        skipped++;
+        continue;
+      }
+
+      final key = '${_norm(name)}|${_norm(unit)}';
+      if (!existingKeys.add(key)) {
+        skipped++;
+        continue;
+      }
+
+      Map<String, dynamic>? catalogProduct;
+      for (final product in _products) {
+        if (_norm(_nameOf(product)) == _norm(name) &&
+            _norm((product['unit'] ?? '').toString()) == _norm(unit)) {
+          catalogProduct = product;
+          break;
+        }
+      }
+
+      final item = <String, dynamic>{
+        'id': _newId(),
+        'productId': catalogProduct?['id']?.toString() ?? '',
+        'name': name,
+        'unit': unit,
+        // O preço histórico fica somente no item da lista atual.
+        'price': _asDouble(saved['price']),
+        'quantity': quantity,
+        'isBought': false,
+      };
+      await _listBox.put(item['id'], item);
+      unawaited(_cloudUpsertListItem(item));
+      added++;
+    }
+
+    if (mounted) {
+      _snack('Lista reutilizada: $added adicionado(s), $skipped repetido(s)/inválido(s) ignorado(s).');
+    }
+  }
+
+  /// Abre a lista salva e oferece reutilização na lista atual.
   Future<void> _openSavedList(Map<String, dynamic> snap) async {
     final dayKey = (snap['day'] ?? '').toString();
-    final itemsRaw = snap['items'];
-    final items = itemsRaw is List
-        ? itemsRaw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList()
+    final raw = snap['items'];
+    final items = raw is List
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         : <Map<String, dynamic>>[];
 
     double total = 0;
-    for (final it in items) {
-      final lt = _asDouble(it['lineTotal']);
-      total += lt != 0
-          ? lt
-          : _asDouble(it['price']) * _asDouble(it['quantity']);
+    for (final item in items) {
+      final lineTotal = _asDouble(item['lineTotal']);
+      total += lineTotal != 0
+          ? lineTotal
+          : _asDouble(item['price']) * _asDouble(item['quantity']);
     }
-
-    final units = snap['units'] is num
-        ? (snap['units'] as num).toInt()
-        : items.length;
+    final units = snap['units'] is num ? (snap['units'] as num).toInt() : items.length;
 
     await showDialog(
       context: context,
@@ -908,9 +967,12 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '$units ${units == 1 ? 'item' : 'itens'} • ${_money(total)}',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              Text('$units ${units == 1 ? 'item' : 'itens'} • ${_money(total)}',
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+              const SizedBox(height: 8),
+              const Text(
+                'Reutilizar acrescenta os itens à lista atual. Repetidos são ignorados; os itens atuais e a lista salva não são alterados.',
+                style: TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 8),
               Flexible(
@@ -925,30 +987,20 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                           shrinkWrap: true,
                           itemCount: items.length,
                           itemBuilder: (ctx, i) {
-                            final it = items[i];
-                            final qty = _asDouble(it['quantity']);
-                            final price = _asDouble(it['price']);
-                            final lineTotal = _asDouble(it['lineTotal']) != 0
-                                ? _asDouble(it['lineTotal'])
+                            final item = items[i];
+                            final qty = _asDouble(item['quantity']);
+                            final price = _asDouble(item['price']);
+                            final lineTotal = _asDouble(item['lineTotal']) != 0
+                                ? _asDouble(item['lineTotal'])
                                 : qty * price;
                             return ListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                _titleOf(it),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                '${_fmtQty(qty)} x ${_money(price)}',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              trailing: Text(
-                                _money(lineTotal),
-                                style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600),
-                              ),
+                              title: Text(_titleOf(item), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              subtitle: Text('${_fmtQty(qty)} x ${_money(price)}',
+                                  style: const TextStyle(fontSize: 12)),
+                              trailing: Text(_money(lineTotal),
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                             );
                           },
                         ),
@@ -958,18 +1010,23 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           ),
         ),
         actions: [
+          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Fechar')),
           TextButton(
-            onPressed: () => Navigator.pop(dCtx),
-            child: const Text('Fechar'),
-          ),
-          ElevatedButton(
-            style:
-                ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () {
               Navigator.pop(dCtx);
               _confirmDeleteSavedList(snap);
             },
             child: const Text('Excluir'),
+          ),
+          FilledButton.icon(
+            onPressed: items.isEmpty
+                ? null
+                : () {
+                    Navigator.pop(dCtx);
+                    _reuseSavedList(snap);
+                  },
+            icon: const Icon(Icons.playlist_add),
+            label: const Text('Reutilizar lista'),
           ),
         ],
       ),
@@ -1054,14 +1111,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildSearchField(),
-                      const SizedBox(height: 10),
-                      _buildQuickAdd(),
                       const SizedBox(height: 12),
                       _buildCurrentList(),
                       const SizedBox(height: 12),
                       _buildSavedLists(),
-                      const SizedBox(height: 12),
-                      _buildProductCatalog(),
                     ],
                   ),
                 );
@@ -1216,23 +1269,106 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   }
 
   Widget _buildSearchField() {
-    return TextField(
-      controller: _searchCtrl,
-      onChanged: (v) => setState(() => _query = v),
-      decoration: InputDecoration(
-        hintText: 'Buscar item na lista ou produto...',
-        prefixIcon: const Icon(Icons.search, size: 20),
-        isDense: true,
-        border: const OutlineInputBorder(),
-        suffixIcon: _query.isEmpty
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.clear, size: 18),
-                onPressed: () {
-                  _searchCtrl.clear();
-                  setState(() => _query = '');
-                },
+    final query = _norm(_query.trim());
+    final matches = query.isEmpty
+        ? <Map<String, dynamic>>[]
+        : _products.where((p) => _norm(_nameOf(p)).contains(query)).take(8).toList();
+
+    return Card(
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Buscar produto',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                ),
+                IconButton(
+                  tooltip: 'Cadastrar produto no catálogo',
+                  onPressed: () => _showProductDialog(initialName: _searchCtrl.text.trim()),
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+              ],
+            ),
+            TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Digite o nome do produto...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                border: const OutlineInputBorder(),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
               ),
+            ),
+            if (query.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              if (matches.isEmpty)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.inventory_2_outlined),
+                  title: const Text('Não encontrado no catálogo'),
+                  subtitle: const Text('Cadastre o produto para adicioná-lo à compra.'),
+                  trailing: TextButton(
+                    onPressed: () => _showProductDialog(initialName: _searchCtrl.text.trim()),
+                    child: const Text('Cadastrar'),
+                  ),
+                )
+              else
+                ...matches.map((product) {
+                  final currentItem = _listItemForProduct(product['id']);
+                  final alreadyAdded = currentItem != null;
+                  final unit = (product['unit'] ?? '').toString().trim();
+                  final details = [
+                    if (unit.isNotEmpty) unit,
+                    _money(_asDouble(product['price'])),
+                    alreadyAdded ? 'Já está na lista atual' : 'No catálogo',
+                  ].join(' • ');
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      alreadyAdded ? Icons.check_circle : Icons.inventory_2_outlined,
+                      color: alreadyAdded ? Colors.green : null,
+                    ),
+                    title: Text(_nameOf(product), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(details),
+                    trailing: alreadyAdded
+                        ? const Chip(
+                            label: Text('Na lista'),
+                            visualDensity: VisualDensity.compact,
+                          )
+                        : IconButton(
+                            tooltip: 'Adicionar à lista atual',
+                            icon: const Icon(Icons.add_circle, color: Colors.green),
+                            onPressed: () => _addToList(product),
+                          ),
+                  );
+                }),
+            ] else
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'A busca verifica o catálogo e identifica produtos que já estão na lista atual.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1459,26 +1595,12 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           SizedBox(
             height: 30,
             width: 30,
-            child: PopupMenuButton<String>(
+            child: IconButton(
               padding: EdgeInsets.zero,
-              iconSize: 18,
-              onSelected: (value) {
-                if (value == 'edit') {
-                  _showItemDialog(item);
-                } else if (value == 'remove') {
-                  _removeFromList(item);
-                }
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Editar item'),
-                ),
-                PopupMenuItem(
-                  value: 'remove',
-                  child: Text('Retirar da lista'),
-                ),
-              ],
+              iconSize: 19,
+              tooltip: 'Retirar item da lista',
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              onPressed: () => _removeFromList(item),
             ),
           ),
         ],
