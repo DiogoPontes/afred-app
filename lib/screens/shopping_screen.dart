@@ -896,7 +896,6 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       'total': total,
       'units': items.length,
       'savedAt': DateTime.now().toIso8601String(),
-      'completed': true,
     };
 
     _untombstone(today);
