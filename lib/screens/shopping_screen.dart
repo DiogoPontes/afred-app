@@ -498,6 +498,21 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     return null;
   }
 
+  Map<String, dynamic>? _existingListItemForProduct(Map<String, dynamic> product) {
+    final productId = (product['id'] ?? '').toString();
+    final name = _norm(_nameOf(product));
+    final unit = _norm((product['unit'] ?? '').toString());
+    for (final item in _listItems) {
+      final itemProductId = (item['productId'] ?? '').toString();
+      if (productId.isNotEmpty && itemProductId == productId) return item;
+      if (_norm(_nameOf(item)) == name &&
+          _norm((item['unit'] ?? '').toString()) == unit) {
+        return item;
+      }
+    }
+    return null;
+  }
+
   String _dayKeyOf(DateTime d) =>      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   String _labelOfDayKey(String dayKey) {
@@ -590,7 +605,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     double? price,
     double quantity = 1.0,
   }) async {
-    if (_listItemForProduct(product['id']) != null) {
+    if (_existingListItemForProduct(product) != null) {
       _snack('${_nameOf(product)} já está na lista atual');
       return;
     }
@@ -1273,6 +1288,17 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     final matches = query.isEmpty
         ? <Map<String, dynamic>>[]
         : _products.where((p) => _norm(_nameOf(p)).contains(query)).take(8).toList();
+    final listOnlyMatches = query.isEmpty
+        ? <Map<String, dynamic>>[]
+        : _listItems.where((item) {
+            if (!_norm(_nameOf(item)).contains(query)) return false;
+            return !_products.any((product) =>
+                ((item['productId'] ?? '').toString().isNotEmpty &&
+                    (item['productId'] ?? '').toString() == (product['id'] ?? '').toString()) ||
+                (_norm(_nameOf(item)) == _norm(_nameOf(product)) &&
+                    _norm((item['unit'] ?? '').toString()) ==
+                        _norm((product['unit'] ?? '').toString())));
+          }).take(5).toList();
 
     return Card(
       elevation: 1,
@@ -1316,7 +1342,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
             ),
             if (query.isNotEmpty) ...[
               const SizedBox(height: 8),
-              if (matches.isEmpty)
+              if (matches.isEmpty && listOnlyMatches.isEmpty)
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
@@ -1330,7 +1356,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                 )
               else
                 ...matches.map((product) {
-                  final currentItem = _listItemForProduct(product['id']);
+                  final currentItem = _existingListItemForProduct(product);
                   final alreadyAdded = currentItem != null;
                   final unit = (product['unit'] ?? '').toString().trim();
                   final details = [
@@ -1359,6 +1385,14 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                           ),
                   );
                 }),
+              ...listOnlyMatches.map((item) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.check_circle, color: Colors.green),
+                    title: Text(_nameOf(item), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: const Text('Já está na lista atual • Não está no catálogo'),
+                    trailing: const Icon(Icons.playlist_add_check, color: Colors.green),
+                  )),
             ] else
               Padding(
                 padding: const EdgeInsets.only(top: 8),
