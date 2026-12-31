@@ -174,9 +174,8 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
     await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialog) {
       final available = _getExercises().where((exercise) {
         final belongs = selectedGroups.contains(exercise['muscleGroup']);
-        final alreadyAdded = selectedExercises.any((item) => item['exerciseId'] == exercise['_key']);
         final matches = (exercise['name'] ?? '').toString().toLowerCase().contains(searchCtrl.text.trim().toLowerCase());
-        return belongs && !alreadyAdded && matches;
+        return belongs && matches;
       }).toList();
       return AlertDialog(
         title: const Text('Adicionar exercício'),
@@ -192,15 +191,23 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
             ? const Center(child: Text('Nenhum exercício encontrado nesses grupos.', textAlign: TextAlign.center))
             : ListView.separated(itemCount: available.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (context, index) {
                 final exercise = available[index];
-                return ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(child: Icon(Icons.fitness_center, size: 19)),
+                final alreadyAdded = selectedExercises.any((item) => item['exerciseId'] == exercise['_key']);
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(child: Icon(alreadyAdded ? Icons.check : Icons.fitness_center, size: 19)),
                   title: Text(exercise['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text([exercise['muscleGroup']?.toString() ?? '', if ((exercise['equipment'] ?? '').toString().isNotEmpty) exercise['equipment'].toString()].join(' • ')),
-                  onTap: () { chosen = exercise; Navigator.pop(dialogContext); },
+                  subtitle: Text([
+                    exercise['muscleGroup']?.toString() ?? '',
+                    if ((exercise['equipment'] ?? '').toString().isNotEmpty) exercise['equipment'].toString(),
+                    if (alreadyAdded) 'Já está na ficha',
+                  ].join(' • ')),
+                  onTap: alreadyAdded ? null : () { chosen = exercise; Navigator.pop(dialogContext); },
                   trailing: IconButton(tooltip: 'Editar exercício', icon: const Icon(Icons.edit_outlined), onPressed: () async {
                     final updated = await _editLibraryExercise(existing: exercise, allowedGroups: selectedGroups);
                     if (updated == null) return;
                     await _exerciseBox.put(exercise['_key'], updated); setDialog(() {});
-                  }));
+                  }),
+                );
               })),
         ])),
         actions: [
