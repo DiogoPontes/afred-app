@@ -1142,6 +1142,48 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     );
   }
 
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _searchCtrl,
+      onChanged: (value) => setState(() => _query = value),
+      decoration: InputDecoration(
+        hintText: 'Buscar produto ou item da lista...',
+        prefixIcon: const Icon(Icons.search, size: 20),
+        isDense: true,
+        border: const OutlineInputBorder(),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.clear, size: 18),
+                tooltip: 'Limpar busca',
+                onPressed: () {
+                  _searchCtrl.clear();
+                  setState(() => _query = '');
+                },
+              ),
+      ),
+    );
+  }
+
+  bool _matches(String? name) {
+    final query = _query.trim();
+    if (query.isEmpty) return true;
+    return _norm(name ?? '').contains(_norm(query));
+  }
+
+  void _cleanupCtrls(Set<String> liveIds) {
+    for (final id in _qtyCtrls.keys.toList()) {
+      if (!liveIds.contains(id)) {
+        _qtyCtrls.remove(id)?.dispose();
+      }
+    }
+    for (final id in _qtyFocusNodes.keys.toList()) {
+      if (!liveIds.contains(id)) {
+        _qtyFocusNodes.remove(id)?.dispose();
+      }
+    }
+  }
+
   Widget _buildCurrentList() {
     final items = _listItems;
     final visible = items.where((it) => _matches(_nameOf(it))).toList();
