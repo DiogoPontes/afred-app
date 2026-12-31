@@ -205,7 +205,18 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
                   trailing: IconButton(tooltip: 'Editar exercício', icon: const Icon(Icons.edit_outlined), onPressed: () async {
                     final updated = await _editLibraryExercise(existing: exercise, allowedGroups: selectedGroups);
                     if (updated == null) return;
-                    await _exerciseBox.put(exercise['_key'], updated); setDialog(() {});
+                    await _exerciseBox.put(exercise['_key'], updated);
+                    for (var i = 0; i < selectedExercises.length; i++) {
+                      if (selectedExercises[i]['exerciseId'] == exercise['_key']) {
+                        selectedExercises[i] = {
+                          ...selectedExercises[i],
+                          'name': updated['name'],
+                          'muscleGroup': updated['muscleGroup'],
+                          'equipment': updated['equipment'],
+                        };
+                      }
+                    }
+                    setDialog(() {});
                   }),
                 );
               })),
