@@ -50,7 +50,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
 
   Future<Map<String,dynamic>?> _configureExercise({Map<String,dynamic>? existing}) async {
     final oldSets = (existing?['setsData'] as List? ?? []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
-    final count = ((existing?['sets'] as num?)?.toInt() ?? 3).clamp(1, 30);
+    final count = ((existing?['sets'] as num?)?.toInt() ?? 3).clamp(1, 30).toInt();
     final rows = oldSets.isNotEmpty
         ? oldSets.map((set) => {'reps': (set['repetitions'] ?? set['targetRepetitions'] ?? 10).toString(), 'weight': (set['weight'] ?? set['targetWeight'] ?? 0).toString().replaceAll('.', ',')}).toList()
         : List.generate(count, (_) => {'reps': (existing?['repetitions'] ?? 10).toString(), 'weight': (existing?['weight'] ?? 0).toString().replaceAll('.', ',')});
@@ -318,8 +318,17 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
                     ...List.generate(exercises.length,(index){
                       final exercise=exercises[index];
                       final rest=(exercise['restSeconds'] as num?)?.toInt()??60;
-                      final setTargets = (exercise['setsData'] as List? ?? [])
+                      final configuredTargets = (exercise['setsData'] as List? ?? [])
                           .whereType<Map>()
+                          .map((set) => Map<String, dynamic>.from(set))
+                          .toList();
+                      final displayTargets = configuredTargets.isNotEmpty
+                          ? configuredTargets
+                          : List.generate(
+                              ((exercise['sets'] as num?)?.toInt() ?? 3).clamp(1, 30).toInt(),
+                              (_) => {'repetitions': exercise['repetitions'] ?? 10, 'weight': exercise['weight'] ?? 0},
+                            );
+                      final setTargets = displayTargets
                           .map((set) => '${set['repetitions'] ?? 10} reps • ${((set['weight'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)} kg')
                           .join('   |   ');
                       return Card(
