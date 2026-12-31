@@ -83,11 +83,11 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
               ...List.generate(rows.length, (index) {
                 final row = rows[index];
                 return Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
-                  SizedBox(width: 48, child: Text('Série \${index + 1}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                  Expanded(child: TextFormField(key: ValueKey('plan-reps-\$index'), initialValue: row['reps'], keyboardType: TextInputType.number, textAlign: TextAlign.center,
+                  SizedBox(width: 48, child: Text('Série ${index + 1}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                  Expanded(child: TextFormField(key: ValueKey('plan-reps-$index'), initialValue: row['reps'], keyboardType: TextInputType.number, textAlign: TextAlign.center,
                     decoration: const InputDecoration(isDense: true, hintText: '12', border: OutlineInputBorder()), onChanged: (value) => row['reps'] = value)),
                   const SizedBox(width: 10),
-                  Expanded(child: TextFormField(key: ValueKey('plan-weight-\$index'), initialValue: row['weight'], keyboardType: const TextInputType.numberWithOptions(decimal: true), textAlign: TextAlign.center,
+                  Expanded(child: TextFormField(key: ValueKey('plan-weight-$index'), initialValue: row['weight'], keyboardType: const TextInputType.numberWithOptions(decimal: true), textAlign: TextAlign.center,
                     decoration: const InputDecoration(isDense: true, hintText: '30', border: OutlineInputBorder()), onChanged: (value) => row['weight'] = value)),
                   SizedBox(width: 36, child: IconButton(tooltip: 'Remover série', visualDensity: VisualDensity.compact,
                     onPressed: rows.length <= 1 ? null : () => setDialog(() => rows.removeAt(index)), icon: const Icon(Icons.remove_circle_outline, size: 19))),
@@ -151,7 +151,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
               final name = nameCtrl.text.trim();
               if (name.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informe o nome do exercício.'))); return; }
               Navigator.pop(sheetContext, {
-                'id': (existing?['_key'] ?? 'custom_\${DateTime.now().microsecondsSinceEpoch}').toString(),
+                'id': (existing?['_key'] ?? 'custom_${DateTime.now().microsecondsSinceEpoch}').toString(),
                 'name': name, 'muscleGroup': group, 'equipment': equipmentCtrl.text.trim(),
                 'isCustom': existing?['isCustom'] ?? true, 'createdAt': existing?['createdAt'] ?? DateTime.now().toIso8601String(),
                 'updatedAt': DateTime.now().toIso8601String(),
@@ -299,19 +299,40 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen> {
                   else
                     ...List.generate(exercises.length,(index){
                       final exercise=exercises[index];
-                      final weight=(exercise['weight'] as num?)?.toDouble()??0;
                       final rest=(exercise['restSeconds'] as num?)?.toInt()??60;
+                      final setTargets = (exercise['setsData'] as List? ?? [])
+                          .whereType<Map>()
+                          .map((set) => '${set['repetitions'] ?? 10} reps • ${((set['weight'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)} kg')
+                          .join('   |   ');
                       return Card(
-                        child:ListTile(
-                          contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
-                          leading:CircleAvatar(child:Text('${index+1}')),
-                          title:Text(exercise['name']?.toString()??''),
-                          subtitle: Text(
-                            '\${(exercise['setsData'] as List? ?? []).whereType<Map>().map((set) => '\${set['repetitions'] ?? 10}×\${((set['weight'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)} kg').join(' • ')} • \${rest}s descanso',
-                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () async { await _editExerciseConfig(exercises, index); setModal(() {}); },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            child: Row(children: [
+                              CircleAvatar(
+                                radius: 19,
+                                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                                child: Text('${index + 1}', style: TextStyle(color: Theme.of(context).colorScheme.onPrimaryContainer, fontWeight: FontWeight.w700)),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(exercise['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 3),
+                                Text(exercise['muscleGroup']?.toString() ?? '', style: Theme.of(context).textTheme.bodySmall),
+                                const SizedBox(height: 5),
+                                Text(setTargets, style: Theme.of(context).textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                Text('${rest}s de descanso', style: Theme.of(context).textTheme.labelSmall),
+                              ])),
+                              IconButton(
+                                tooltip: 'Remover da ficha',
+                                onPressed: () => setModal(() => exercises.removeAt(index)),
+                                icon: const Icon(Icons.delete_outline),
+                              ),
+                            ]),
                           ),
-                          onTap:()async{await _editExerciseConfig(exercises,index);setModal((){});},
-                          trailing:IconButton(icon:const Icon(Icons.delete_outline),tooltip:'Remover da ficha',onPressed:()=>setModal(()=>exercises.removeAt(index))),
                         ),
                       );
                     }),
